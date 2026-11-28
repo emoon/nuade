@@ -464,7 +464,7 @@ static void dm1_calculate_frequency(Dm1Module* m, int channel_number, Dm1Channel
 
             if (channel->track_counter >= channel->track_length) {
                 channel->track_counter = 0;
-                m->end_reached[channel_number] = true;
+                m->end_reached_mask |= 1 << channel_number;
             }
 
             // A song made only of jumps would never leave this loop: give up after one pass over the track.
@@ -481,7 +481,7 @@ static void dm1_calculate_frequency(Dm1Module* m, int channel_number, Dm1Channel
                     channel->track_counter = 0;
 
                 if (channel->track_counter < old_track_counter)
-                    m->end_reached[channel_number] = true;
+                    m->end_reached_mask |= 1 << channel_number;
             }
 
             channel->transpose = new_track.transpose;
@@ -568,15 +568,10 @@ static void play_tick(Dm1Module* m) {
         dm1_calculate_frequency(m, i, &m->channels[i]);
 
     // Check for end reached on any channel
-    bool ended = false;
-    for (int i = 0; i < 4; i++) {
-        if (m->end_reached[i]) {
-            ended = true;
-            m->end_reached[i] = false;
-        }
-    }
-    if (ended)
+    if (m->end_reached_mask == 0xf) {
         m->loop_count++;
+        m->end_reached_mask = 0;
+    }
 }
 
 // Initialize sound
@@ -614,8 +609,7 @@ static bool initialize_sound(Dm1Module* m) {
     }
 
     m->loop_count = 0;
-    for (int i = 0; i < 4; i++)
-        m->end_reached[i] = false;
+    m->end_reached_mask = 0;
 
     for (int i = 0; i < 4; i++) {
         Dm1ChannelInfo* ch = &m->channels[i];
