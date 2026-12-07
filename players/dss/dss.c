@@ -1085,7 +1085,15 @@ DssVoiceState dss_voice_state(const DssModule* module, int channel) {
 }
 
 DssCell dss_pattern_cell(const DssModule* module, int position, int channel, int row) {
-    const DssTrackLine* line = &module->patterns[module->positions[position]].tracks[channel][row];
+    if (module == nullptr || position < 0 || position >= module->num_positions || channel < 0 || channel >= 4 || row < 0
+        || row >= 64) {
+        return (DssCell) { 0 };
+    }
+    const int pattern = module->positions[position];
+    if (pattern < 0 || pattern >= module->num_patterns) {
+        return (DssCell) { 0 };
+    }
+    const DssTrackLine* line = &module->patterns[pattern].tracks[channel][row];
     return (DssCell) {
         .period = line->period, .sample = line->sample, .effect = (uint8_t)line->effect, .effect_arg = line->effect_arg
     };

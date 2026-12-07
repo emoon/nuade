@@ -1155,8 +1155,17 @@ int sonix_song_load_instruments(SonixSong* song, const NuadeIo* io, const char* 
             // Append this .ss file to the contiguous chip memory buffer
             size_t needed = chip_total + ss_size;
             if (needed > chip_capacity) {
-                chip_capacity = needed + needed / 2 + 4096;
-                chip_mem = (uint8_t*)realloc(chip_mem, chip_capacity);
+                size_t new_cap = needed + needed / 2 + 4096;
+                uint8_t* grown = (uint8_t*)realloc(chip_mem, new_cap);
+                if (!grown) {
+                    free(ss_data);
+                    free(instr_data);
+                    free(chip_mem);
+                    nuade_file_index_destroy(files);
+                    return loaded;
+                }
+                chip_mem = grown;
+                chip_capacity = new_cap;
             }
             memcpy(chip_mem + chip_total, ss_data, ss_size);
 
@@ -1258,10 +1267,15 @@ int sonix_song_load_instruments(SonixSong* song, const NuadeIo* io, const char* 
                 zone_pcm = (const int8_t*)(chip_mem + chip_pcm_start);
             } else {
                 padded = (int8_t*)calloc(total_bytes, 1);
-                if (padded && chip_available > 0) {
+                if (!padded) {
+                    free(chip_mem);
+                    nuade_file_index_destroy(files);
+                    return loaded;
+                }
+                if (chip_available > 0) {
                     memcpy(padded, chip_mem + chip_pcm_start, chip_available);
                 }
-                zone_pcm = padded ? (const int8_t*)padded : (const int8_t*)(chip_mem + chip_pcm_start);
+                zone_pcm = (const int8_t*)padded;
             }
 
             sonix_song_add_instrument_zone(song, def->inst_index, zone_pcm, total_bytes, non_loop_bytes, loop_bytes,

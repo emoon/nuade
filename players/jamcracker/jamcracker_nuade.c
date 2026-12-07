@@ -82,7 +82,8 @@ static uint32_t jamcracker_voice_info(void* user_data, NuadeVoiceInfo* out, uint
 
 static NuadeTrackerInfoResult jamcracker_tracker_info(void* user_data, const NuadePosition* at) {
     const JcPlayer* player = (const JcPlayer*)user_data;
-    if ((int)at->order >= jc_order_count(player)) {
+    const int count = jc_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -118,7 +119,8 @@ static NuadePatternCell jamcracker_cell(const void* ctx, uint32_t order, uint32_
 static uint32_t jamcracker_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                          int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const JcPlayer* player = (const JcPlayer*)user_data;
-    if ((int)at->order >= jc_order_count(player)) {
+    const int count = jc_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, JC_VOICES, (uint32_t)jc_pattern_rows(player, (int)at->order), channel, row_lo, row_hi,

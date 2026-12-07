@@ -222,14 +222,17 @@ static uint16_t period_for_linear_note(const ScModule* m, uint32_t note) {
     return period_for_note(m, (note / 12) * 16 + note % 12);
 }
 
-static void calculate_period_table(ScModule* m) {
+static bool calculate_period_table(ScModule* m) {
     m->periods = (uint16_t*)calloc(SC_PERIOD_COUNT, sizeof(uint16_t));
+    if (!m->periods)
+        return false;
 
     int index = 0;
     for (int i = 2; i < 10; i++) {
         for (int j = 0; j < 16; j++)
             m->periods[index++] = (uint16_t)(sc_base_period[j] >> i);
     }
+    return true;
 }
 
 // Module identification
@@ -1389,7 +1392,10 @@ ScModule* sc_create(const uint8_t* data, size_t size) {
         return nullptr;
     }
 
-    calculate_period_table(m);
+    if (!calculate_period_table(m)) {
+        sc_destroy(m);
+        return nullptr;
+    }
 
     if (type == SC_TYPE_3X) {
         m->is_3x = true;
@@ -1401,6 +1407,10 @@ ScModule* sc_create(const uint8_t* data, size_t size) {
                 m->is_version_32 = sc_known_3x_modules[i].is_version_32;
                 m->num_songs_3x = sc_known_3x_modules[i].num_songs;
                 m->song_info_3x = (ScSongInfo3x*)malloc(m->num_songs_3x * sizeof(ScSongInfo3x));
+                if (!m->song_info_3x) {
+                    sc_destroy(m);
+                    return nullptr;
+                }
                 for (int j = 0; j < m->num_songs_3x; j++)
                     m->song_info_3x[j] = sc_known_3x_modules[i].songs[j];
 
@@ -1419,6 +1429,10 @@ ScModule* sc_create(const uint8_t* data, size_t size) {
             m->is_version_32 = false;
             m->num_songs_3x = 1;
             m->song_info_3x = (ScSongInfo3x*)malloc(sizeof(ScSongInfo3x));
+            if (!m->song_info_3x) {
+                sc_destroy(m);
+                return nullptr;
+            }
             m->song_info_3x[0].start_position = 0;
             m->song_info_3x[0].end_position = (uint16_t)m->module_data.position_list.position_count;
         }
@@ -1433,6 +1447,10 @@ ScModule* sc_create(const uint8_t* data, size_t size) {
                 if (sc_known_40_modules[i].total_length == total_length) {
                     m->num_songs_40_50 = sc_known_40_modules[i].num_songs;
                     m->song_info_40_50 = (ScSongInfo40_50*)malloc(m->num_songs_40_50 * sizeof(ScSongInfo40_50));
+                    if (!m->song_info_40_50) {
+                        sc_destroy(m);
+                        return nullptr;
+                    }
                     for (int j = 0; j < m->num_songs_40_50; j++)
                         m->song_info_40_50[j] = sc_known_40_modules[i].songs[j];
                     found = true;
@@ -1443,6 +1461,10 @@ ScModule* sc_create(const uint8_t* data, size_t size) {
             if (!found) {
                 m->num_songs_40_50 = 1;
                 m->song_info_40_50 = (ScSongInfo40_50*)malloc(sizeof(ScSongInfo40_50));
+                if (!m->song_info_40_50) {
+                    sc_destroy(m);
+                    return nullptr;
+                }
                 m->song_info_40_50[0].start_position = 0;
                 m->song_info_40_50[0].end_position = (uint16_t)m->module_data.position_list.position_count;
                 m->song_info_40_50[0].speed = m->module_data.speed;
@@ -1452,6 +1474,10 @@ ScModule* sc_create(const uint8_t* data, size_t size) {
             // SC_TYPE_50
             m->num_songs_40_50 = 1;
             m->song_info_40_50 = (ScSongInfo40_50*)malloc(sizeof(ScSongInfo40_50));
+            if (!m->song_info_40_50) {
+                sc_destroy(m);
+                return nullptr;
+            }
             m->song_info_40_50[0].start_position = 0;
             m->song_info_40_50[0].end_position = (uint16_t)m->module_data.position_list.position_count;
             m->song_info_40_50[0].speed = m->module_data.speed;

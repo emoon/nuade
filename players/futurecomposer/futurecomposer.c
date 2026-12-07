@@ -485,6 +485,10 @@ static void fc_effect(FcModule* m, uint32_t chan) {
                     switch (voi->volume_seq[voi->volume_seq_pos]) {
                         // Volume bend
                         case 0xea: {
+                            if (voi->volume_seq_pos + 2 >= FC_VOL_SEQ_LEN) {
+                                voi->volume_seq_pos = FC_VOL_SEQ_LEN;
+                                break;
+                            }
                             voi->volume_bend_speed = voi->volume_seq[voi->volume_seq_pos + 1];
                             voi->volume_bend_time = voi->volume_seq[voi->volume_seq_pos + 2];
                             voi->volume_seq_pos += 3;
@@ -495,6 +499,10 @@ static void fc_effect(FcModule* m, uint32_t chan) {
 
                         // New volume sustain
                         case 0xe8: {
+                            if (voi->volume_seq_pos + 1 >= FC_VOL_SEQ_LEN) {
+                                voi->volume_seq_pos = FC_VOL_SEQ_LEN;
+                                break;
+                            }
                             voi->vol_sus_counter = voi->volume_seq[voi->volume_seq_pos + 1];
                             voi->volume_seq_pos += 2;
                             break;
@@ -502,6 +510,10 @@ static void fc_effect(FcModule* m, uint32_t chan) {
 
                         // Set new position
                         case 0xe0: {
+                            if (voi->volume_seq_pos + 1 >= FC_VOL_SEQ_LEN) {
+                                voi->volume_seq_pos = FC_VOL_SEQ_LEN;
+                                break;
+                            }
                             voi->volume_seq_pos = (uint16_t)((voi->volume_seq[voi->volume_seq_pos + 1] & 0x3f) - 5);
                             parse_effect = true;
                             break;

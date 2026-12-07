@@ -510,12 +510,14 @@ static bool ma_load_tracks(MaModule* module, const uint8_t* data, size_t size) {
         return false;
     }
 
-    module->track_count = (size_t)(max_track + 1);
-    module->tracks = (MaTrack*)calloc(module->track_count, sizeof(MaTrack));
-    if (module->tracks == nullptr) {
+    size_t track_count = (size_t)(max_track + 1);
+    MaTrack* tracks = (MaTrack*)calloc(track_count, sizeof(MaTrack));
+    if (tracks == nullptr) {
         ma_set_module_error(module, "failed to allocate tracks");
         return false;
     }
+    module->tracks = tracks;
+    module->track_count = track_count;
 
     if (!ma_check_bounds((size_t)module->tracks_offset_offset, 4, size)) {
         ma_set_module_error(module, "tracks offset pointer truncated");
@@ -660,14 +662,17 @@ static bool ma_load_samples(MaModule* module, const uint8_t* data, size_t size) 
         return false;
     }
 
-    module->sample_count = (size_t)number_of_samples;
-    module->samples = (MaSample*)calloc(module->sample_count, sizeof(MaSample));
-    int64_t* sample_offsets = (int64_t*)malloc(module->sample_count * sizeof(int64_t));
-    if (module->samples == nullptr || sample_offsets == nullptr) {
+    size_t sample_count = (size_t)number_of_samples;
+    MaSample* samples = (MaSample*)calloc(sample_count, sizeof(MaSample));
+    int64_t* sample_offsets = (int64_t*)malloc(sample_count * sizeof(int64_t));
+    if (samples == nullptr || sample_offsets == nullptr) {
+        free(samples);
         free(sample_offsets);
         ma_set_module_error(module, "failed to allocate sample tables");
         return false;
     }
+    module->samples = samples;
+    module->sample_count = sample_count;
 
     size_t off = (size_t)sample_start;
     size_t info_need = module->sample_count * 24;
@@ -760,15 +765,19 @@ static void ma_module_cleanup(MaModule* module) {
     module->songs = nullptr;
     module->song_count = 0;
 
-    for (size_t i = 0; i < module->position_list_count; i++) {
-        free(module->position_lists[i].positions);
+    if (module->position_lists != nullptr) {
+        for (size_t i = 0; i < module->position_list_count; i++) {
+            free(module->position_lists[i].positions);
+        }
     }
     free(module->position_lists);
     module->position_lists = nullptr;
     module->position_list_count = 0;
 
-    for (size_t i = 0; i < module->track_count; i++) {
-        free(module->tracks[i].data);
+    if (module->tracks != nullptr) {
+        for (size_t i = 0; i < module->track_count; i++) {
+            free(module->tracks[i].data);
+        }
     }
     free(module->tracks);
     module->tracks = nullptr;
@@ -778,9 +787,11 @@ static void ma_module_cleanup(MaModule* module) {
     module->instruments = nullptr;
     module->instrument_count = 0;
 
-    for (size_t i = 0; i < module->sample_count; i++) {
-        if (module->samples[i].sample_data != s_empty_sample) {
-            free((void*)module->samples[i].sample_data);
+    if (module->samples != nullptr) {
+        for (size_t i = 0; i < module->sample_count; i++) {
+            if (module->samples[i].sample_data != s_empty_sample) {
+                free((void*)module->samples[i].sample_data);
+            }
         }
     }
     free(module->samples);

@@ -283,6 +283,14 @@ static size_t sample_alloc_size(const Sd2Sample* smp) {
     return smp->length != 0 ? smp->length : 4;
 }
 
+static void free_partial_samples(Sd2Sample* samps, int count, Sd2SampleNegateInfo* negates) {
+    for (int j = 0; j < count; j++) {
+        free(samps[j].sample_data);
+    }
+    free(samps);
+    free(negates);
+}
+
 static bool load_samples(const uint8_t* data, size_t size, uint32_t sample_offset, uint16_t num_samples,
                          uint32_t info_offset, uint32_t info_length, Sd2Sample** out_samples,
                          Sd2SampleNegateInfo** out_negate) {
@@ -339,13 +347,21 @@ static bool load_samples(const uint8_t* data, size_t size, uint32_t sample_offse
     for (int i = 0; i < num_samples; i++) {
         if (samps[i].length == 0) {
             samps[i].sample_data = (int8_t*)calloc(4, 1);
+            if (samps[i].sample_data == nullptr) {
+                free_partial_samples(samps, i, negates);
+                return false;
+            }
             continue;
         }
         if (sdata_pos + samps[i].length > size) {
             // Truncate or fail
             uint32_t avail = (sdata_pos < size) ? (uint32_t)(size - sdata_pos) : 0;
             samps[i].sample_data = (int8_t*)calloc(samps[i].length, 1);
-            if (samps[i].sample_data != nullptr && avail > 0) {
+            if (samps[i].sample_data == nullptr) {
+                free_partial_samples(samps, i, negates);
+                return false;
+            }
+            if (avail > 0) {
                 memcpy(samps[i].sample_data, data + sdata_pos, avail);
             }
             sdata_pos += samps[i].length;
@@ -353,12 +369,7 @@ static bool load_samples(const uint8_t* data, size_t size, uint32_t sample_offse
         }
         samps[i].sample_data = (int8_t*)malloc(samps[i].length);
         if (samps[i].sample_data == nullptr) {
-            // cleanup
-            for (int j = 0; j < i; j++) {
-                free(samps[j].sample_data);
-            }
-            free(samps);
-            free(negates);
+            free_partial_samples(samps, i, negates);
             return false;
         }
         memcpy(samps[i].sample_data, data + sdata_pos, samps[i].length);
@@ -1796,8 +1807,13 @@ uint32_t sd2_serialize(const Sd2Module* mod, uint8_t** out_data) {
 
     // Block 9: track data (re-encode all tracks)
     // First pass: compute track data sizes
-    uint32_t* track_sizes = (uint32_t*)calloc((uint32_t)mod->track_count, sizeof(uint32_t));
-    uint8_t** track_encoded = (uint8_t**)calloc((uint32_t)mod->track_count, sizeof(uint8_t*));
+    uint32_t* track_sizes = (uint32_t*)calloc(mod->track_count > 0 ? (size_t)mod->track_count : 1, sizeof(uint32_t));
+    uint8_t** track_encoded = (uint8_t**)calloc(mod->track_count > 0 ? (size_t)mod->track_count : 1, sizeof(uint8_t*));
+    if (track_sizes == nullptr || track_encoded == nullptr) {
+        free(track_sizes);
+        free(track_encoded);
+        return 0;
+    }
     // 64-bit: overlapping tracks in a damaged file can add up to more than 4 GiB.
     uint64_t tracks_total_len = 0;
 

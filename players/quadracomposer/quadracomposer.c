@@ -656,12 +656,14 @@ static void qc_do_set_sample_offset(QcChannelInfo* ci, QcChannel* ch) {
         ci->start = offset;
     else {
         ci->start = ci->loop;
-        ci->length = ci->loop_length;
+        ci->length = ci->loop + ci->loop_length;
     }
 
-    if (ci->length > 0)
+    if (ci->length > ci->start) {
         qc_ch_play_sample(ch, ci->sample_data, ci->start, ci->length - ci->start);
-    else
+        if (ci->loop_length != 0)
+            qc_ch_set_loop(ch, ci->loop, ci->loop_length);
+    } else
         qc_ch_mute(ch);
 }
 

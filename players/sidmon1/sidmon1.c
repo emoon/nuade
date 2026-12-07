@@ -792,6 +792,9 @@ bool sd1_instrument_pcm(const Sd1Player* player, int instrument, const int8_t** 
     uint32_t loop = 0;
     uint32_t loop_bytes = 0;
     if (uses_special_samples(player) && index >= FIRST_SPECIAL_INSTRUMENT) {
+        if (index - FIRST_SPECIAL_INSTRUMENT >= SD1_SPECIAL_SAMPLES) {
+            return false;
+        }
         const Sd1SpecialSample* special = &l->special_samples[index - FIRST_SPECIAL_INSTRUMENT];
         from = special->start;
         bytes = (uint32_t)special->length_words * 2u;

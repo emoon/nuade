@@ -466,9 +466,12 @@ bool tronic_instrument_pcm(const TronicPlayer* player, int index, const int8_t**
 }
 
 TronicCell tronic_pattern_cell(const TronicPlayer* player, int order, int voice, int row) {
+    if (player == nullptr || voice < 0 || voice >= TRONIC_VOICES || order < 0 || row < 0 || row >= TRONIC_ROWS) {
+        return (TronicCell) { 0 };
+    }
     // The readers flag reads outside the file in the module they get; a copy keeps the player's own const.
     TronicModule module = player->module;
-    if (order < 0 || (unsigned)order * 2 >= module.sequence[voice].length || row < 0 || row >= TRONIC_ROWS) {
+    if ((unsigned)order * 2 >= module.sequence[voice].length) {
         return (TronicCell) { 0 };
     }
     return tronic_pattern_row(&module, tronic_step(&module, voice, (unsigned)order * 2).pattern, (unsigned)row);

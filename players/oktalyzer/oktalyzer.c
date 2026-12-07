@@ -787,8 +787,23 @@ static bool load_module(OktModule* m, const uint8_t* data, size_t size) {
                 // A truncated file keeps the part of the sample that is present
                 uint32_t remaining = (uint32_t)(reader.size - reader.pos);
                 uint32_t read_len = chunk_size < remaining ? chunk_size : remaining;
-                uint32_t alloc_len = chunk_size > samp->length ? chunk_size : samp->length;
-                samp->sample_data = (int8_t*)calloc(alloc_len, sizeof(int8_t));
+                if (samp->length > read_len) {
+                    samp->length = read_len;
+                    if (samp->repeat_start >= samp->length) {
+                        samp->repeat_start = 0;
+                        samp->repeat_length = 0;
+                    } else if (samp->repeat_length > samp->length - samp->repeat_start) {
+                        samp->repeat_length = samp->length - samp->repeat_start;
+                    }
+                }
+                if (read_len == 0) {
+                    samp->length = 0;
+                    samp->repeat_start = 0;
+                    samp->repeat_length = 0;
+                    read_samp++;
+                    goto next_chunk;
+                }
+                samp->sample_data = (int8_t*)calloc(read_len, sizeof(int8_t));
                 if (!samp->sample_data)
                     return false;
 

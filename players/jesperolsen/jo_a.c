@@ -119,7 +119,11 @@ const JoAVersion* jo_a_detect(const JoModule* m) {
 
 // The eagleplayer counts the song records between the table and the first track list
 int jo_a_subsong_count(const JoAVersion* version, const JoModule* m) {
-    const int count = (int)((jom_u16(m, version->songs) - version->songs) / version->song_size);
+    const uint16_t end = jom_u16(m, version->songs);
+    if (end <= version->songs) {
+        return 1;
+    }
+    const int count = (int)((end - version->songs) / version->song_size);
     return count > 0 ? count : 1;
 }
 

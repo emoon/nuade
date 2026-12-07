@@ -618,21 +618,28 @@ bool kh_module_instrument_sound(const KhModule* module, uint32_t index, KhSound*
     const KhVhdr header = kh_vhdr_read(memory, vhdr);
     const uint32_t body = header.octaves != 0 ? find_chunk(memory, vhdr, TAG_BODY, &budget) : 0;
     const uint64_t octave_bytes = (uint64_t)header.one_shot + header.repeat;
-    if (body == 0 || header.octaves > OCTAVE_SPAN_SEMITONES || octave_bytes == 0) {
+    if (body == 0 || header.octaves > OCTAVE_SPAN_SEMITONES || header.octaves > 32 || octave_bytes == 0) {
         return false;
     }
     // each octave has twice the samples of the one before it; the last one is the finest
     const uint32_t last = header.octaves - 1u;
-    const uint64_t start = (uint64_t)body + octave_bytes * ((1ull << last) - 1);
+    if (octave_bytes > (uint64_t)UINT32_MAX >> last) {
+        return false;
+    }
     const uint64_t length = octave_bytes << last;
-    if (start + length > (uint64_t)KH_LOAD_BASE + memory->size || length > UINT32_MAX
+    const uint64_t span = octave_bytes * ((1ull << last) - 1);
+    if (span > UINT64_MAX - body) {
+        return false;
+    }
+    const uint64_t start = (uint64_t)body + span;
+    if (start > UINT32_MAX || start + length > (uint64_t)KH_LOAD_BASE + memory->size
         || !memory_has(memory, (uint32_t)start, (uint32_t)length)) {
         return false;
     }
     *out = (KhSound) { .data = kh_chip_pointer(memory, (uint32_t)start),
                        .length = (uint32_t)length,
-                       .loop_start = header.repeat != 0 ? header.one_shot << last : 0,
-                       .loop_length = header.repeat << last };
+                       .loop_start = header.repeat != 0 ? (uint32_t)((uint64_t)header.one_shot << last) : 0,
+                       .loop_length = (uint32_t)((uint64_t)header.repeat << last) };
     return true;
 }
 

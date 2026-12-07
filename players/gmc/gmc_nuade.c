@@ -78,7 +78,8 @@ static uint32_t gmc_nuade_voice_info(void* user_data, NuadeVoiceInfo* out, uint3
 }
 
 static NuadeTrackerInfoResult gmc_nuade_tracker_info(void* user_data, const NuadePosition* at) {
-    if ((int)at->order >= gmc_position_count((const GmcModule*)user_data)) {
+    const int count = gmc_position_count((const GmcModule*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -107,7 +108,8 @@ static NuadePatternCell gmc_nuade_cell(const void* ctx, uint32_t order, uint32_t
 
 static uint32_t gmc_nuade_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                         int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
-    if ((int)at->order >= gmc_position_count((const GmcModule*)user_data)) {
+    const int count = gmc_position_count((const GmcModule*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, GMC_NUADE_VOICES, GMC_ROWS, channel, row_lo, row_hi, out, cap, gmc_nuade_cell,

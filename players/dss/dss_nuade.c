@@ -85,7 +85,8 @@ static uint32_t dss_nuade_voice_info(void* user_data, NuadeVoiceInfo* out, uint3
 }
 
 static NuadeTrackerInfoResult dss_nuade_tracker_info(void* user_data, const NuadePosition* at) {
-    if ((int)at->order >= dss_get_num_positions((const DssModule*)user_data)) {
+    const int count = dss_get_num_positions((const DssModule*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -114,7 +115,8 @@ static NuadePatternCell dss_nuade_cell(const void* ctx, uint32_t order, uint32_t
 
 static uint32_t dss_nuade_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                         int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
-    if ((int)at->order >= dss_get_num_positions((const DssModule*)user_data)) {
+    const int count = dss_get_num_positions((const DssModule*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, DSS_NUADE_VOICES, DSS_NUADE_ROWS, channel, row_lo, row_hi, out, cap, dss_nuade_cell,

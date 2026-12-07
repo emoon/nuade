@@ -42,6 +42,7 @@ typedef struct BdFeatures {
 
 typedef struct BdSample {
     int8_t* sample_data;
+    uint32_t sample_length;
     uint16_t length;
     uint32_t loop_offset;
     uint16_t loop_length;

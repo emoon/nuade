@@ -253,6 +253,8 @@ const int8_t* lme_sample_at(const LmeModule* module, uint32_t offset) {
     return (const int8_t*)(module->bytes + module->samples + (offset & ~1u));
 }
 
+static bool sample_in_file(const LmeModule* module, uint32_t offset, uint32_t words);
+
 bool lme_instrument_pcm(const LmeModule* module, uint32_t index, const int8_t** data, uint32_t* frames,
                         uint32_t* loop_start, uint32_t* loop_frames) {
     if (module == nullptr || index >= module->instrument_count) {
@@ -260,7 +262,8 @@ bool lme_instrument_pcm(const LmeModule* module, uint32_t index, const int8_t** 
     }
     const LmeInstrument instrument = lme_instrument(module, index);
     // a synth wave is generated while it plays
-    if (instrument.wave.type != LmeWaveType_Sample || instrument.length_words == 0) {
+    if (instrument.wave.type != LmeWaveType_Sample
+        || !sample_in_file(module, instrument.sample_offset, instrument.length_words)) {
         return false;
     }
     const uint32_t start = instrument.sample_offset & ~1u;
@@ -272,7 +275,7 @@ bool lme_instrument_pcm(const LmeModule* module, uint32_t index, const int8_t** 
     // the loop is its own address; it is exported when it lies inside the sample
     const uint32_t loop = instrument.loop_offset & ~1u;
     const uint32_t loop_length = (uint32_t)instrument.loop_words * 2;
-    if (loop_length > 2 && loop >= start && loop - start + loop_length <= length) {
+    if (loop_length > 2 && loop >= start && (uint64_t)(loop - start) + loop_length <= length) {
         *loop_start = loop - start;
         *loop_frames = loop_length;
     }

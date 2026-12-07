@@ -410,6 +410,9 @@ static bool dry_run(HdPlayer* player) {
 }
 
 HdPlayer* hd_create(const uint8_t* data, size_t size) {
+    if (data == nullptr || size == 0) {
+        return nullptr;
+    }
     HdPlayer* player = calloc(1, sizeof(*player));
     uint8_t* bytes = malloc(size);
     if (player == nullptr || bytes == nullptr) {

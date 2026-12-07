@@ -541,7 +541,9 @@ static bool load_tracks(RkModule* m, RkReader* r) {
             max_tracks += m->sub_songs[i].positions[j].track_count;
 
     // Collect unique offsets
-    int* unique_offsets = (int*)calloc(max_tracks, sizeof(int));
+    int* unique_offsets = (int*)calloc(max_tracks > 0 ? (size_t)max_tracks : 1, sizeof(int));
+    if (!unique_offsets)
+        return false;
     int unique_count = 0;
 
     for (int i = 0; i < m->num_sub_songs; i++) {
@@ -579,7 +581,11 @@ static bool load_tracks(RkModule* m, RkReader* r) {
         return false;
     }
 
-    int* track_lengths = (int*)calloc(unique_count, sizeof(int));
+    int* track_lengths = (int*)calloc(unique_count > 0 ? (size_t)unique_count : 1, sizeof(int));
+    if (!track_lengths) {
+        free(unique_offsets);
+        return false;
+    }
 
     for (int i = 0; i < unique_count; i++) {
         reader_seek(r, unique_offsets[i]);
@@ -722,7 +728,9 @@ static bool load_instruments(RkModule* m, RkReader* r, uint32_t instr_offset, in
 static bool load_vibratos(RkModule* m, RkReader* r) {
     // Collect unique vibrato offsets
     int max_entries = m->num_instruments;
-    int* unique_offsets = (int*)calloc(max_entries, sizeof(int));
+    int* unique_offsets = (int*)calloc(max_entries > 0 ? (size_t)max_entries : 1, sizeof(int));
+    if (!unique_offsets)
+        return false;
     int unique_count = 0;
 
     for (int i = 0; i < m->num_instruments; i++) {
@@ -809,7 +817,9 @@ static bool load_vibratos(RkModule* m, RkReader* r) {
 static bool load_samples(RkModule* m, RkReader* r) {
     // Collect unique sample info offsets
     int max_entries = m->num_instruments;
-    int* unique_offsets = (int*)calloc(max_entries, sizeof(int));
+    int* unique_offsets = (int*)calloc(max_entries > 0 ? (size_t)max_entries : 1, sizeof(int));
+    if (!unique_offsets)
+        return false;
     int unique_count = 0;
 
     for (int i = 0; i < m->num_instruments; i++) {
@@ -872,7 +882,9 @@ static bool load_samples(RkModule* m, RkReader* r) {
 // Load sample data
 static bool load_sample_data(RkModule* m, RkReader* r) {
     int max_entries = m->num_samples;
-    int* unique_offsets = (int*)calloc(max_entries, sizeof(int));
+    int* unique_offsets = (int*)calloc(max_entries > 0 ? (size_t)max_entries : 1, sizeof(int));
+    if (!unique_offsets)
+        return false;
     int unique_count = 0;
 
     for (int i = 0; i < m->num_samples; i++) {
