@@ -1783,10 +1783,12 @@ uint32_t avp_ticks_per_step(const AvpModule* module, int subsong) {
         const uint32_t speed = module->speed_variation_speed_init;
         return speed == 0 ? 0 : (256U + speed / 2) / speed;
     }
-    // A table entry of n holds the step for n + 1 ticks; the eight entries run in turn.
+    // A table entry of n >= 0 holds the step for n + 1 ticks; negative entries step on the next tick.
     uint32_t sum = 0;
-    for (int i = 0; i < 8; i++)
-        sum += (uint32_t)module->song_info_list[subsong].speed_variation[i] + 1U;
+    for (int i = 0; i < 8; i++) {
+        int8_t v = module->song_info_list[subsong].speed_variation[i];
+        sum += v > 0 ? (uint32_t)v + 1U : 1U;
+    }
     return (sum + 4U) / 8U;
 }
 

@@ -261,7 +261,14 @@ static void ftm_run_vol_down(FtmVoiceInfo* v) {
 
 static void ftm_run_portamento(FtmVoiceInfo* v) {
     if (v->portamento_ticks != 0) {
-        v->portamento_note = (uint32_t)((int32_t)v->portamento_note + v->portamento_ticks);
+        int32_t next = (int32_t)v->portamento_note + v->portamento_ticks;
+        if (next < 0) {
+            v->portamento_note = 0;
+            v->note_index = v->portamento_end_note;
+            v->portamento_ticks = 0;
+            return;
+        }
+        v->portamento_note = (uint32_t)next;
         v->note_index = (uint16_t)((v->portamento_note / 256) & 0xfffe);
 
         if (v->portamento_ticks < 0) {
@@ -925,7 +932,7 @@ static void ftm_parse_track_effect(FtmModule* m, FtmVoiceInfo* v, uint32_t tp) {
                 if (ticks_to_porta != 0) {
                     if (tl->effect_arg == 0) {
                         v->note_index = v->portamento_end_note;
-                        v->portamento_ticks = 0;
+                        ticks_to_porta = 0;
                     } else {
                         ticks_to_porta /= ftm_clamp(tl->effect_arg * m->playing_info.speed, 1, INT32_MAX);
                         if (v->sel_state.portamento_goto != 0)

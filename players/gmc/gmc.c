@@ -304,21 +304,21 @@ static bool load_module(GmcModule* m, const uint8_t* data, size_t size) {
     // Read sample information
     for (int i = 0; i < 15; i++) {
         uint32_t start = reader_read_b_uint32(&reader);
-        m->samples[i].length = (uint16_t)(reader_read_b_uint16(&reader) * 2);
+        m->samples[i].length = (uint32_t)reader_read_b_uint16(&reader) * 2U;
         m->samples[i].volume = reader_read_b_uint16(&reader);
         uint32_t loop_start = reader_read_b_uint32(&reader);
         uint16_t loop_length = reader_read_b_uint16(&reader);
 
-        if ((loop_length != 0) && (loop_length != 2)) {
-            m->samples[i].loop_start = (uint16_t)(loop_start - start);
-            m->samples[i].loop_length = (uint16_t)(loop_length * 2);
+        if ((loop_length != 0) && (loop_length != 2) && loop_start >= start) {
+            m->samples[i].loop_start = loop_start - start;
+            m->samples[i].loop_length = (uint32_t)loop_length * 2U;
         } else {
             m->samples[i].loop_start = 0;
             m->samples[i].loop_length = 0;
         }
 
         // A loop must lie inside the sample data, which the voice reads.
-        if (m->samples[i].loop_start + m->samples[i].loop_length > m->samples[i].length) {
+        if ((uint64_t)m->samples[i].loop_start + m->samples[i].loop_length > m->samples[i].length) {
             m->samples[i].loop_start = 0;
             m->samples[i].loop_length = 0;
         }

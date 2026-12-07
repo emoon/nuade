@@ -144,6 +144,8 @@ typedef struct VsPaulaChannel {
     uint32_t pending_offset;
 
     bool latched; // the audio interrupt ran: the voice loops the latched address
+    bool dirty;   // pending address/offset/length changed since last latch
+    uint32_t last_wraps;
     NuadeSample loop;
 } VsPaulaChannel;
 

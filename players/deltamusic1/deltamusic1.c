@@ -154,16 +154,16 @@ static void dm1_sound_table_handler(Dm1Module* m, int channel_number, Dm1Channel
         } else {
             channel->sound_table_counter++;
 
-            data *= 32;
+            uint32_t offset = (uint32_t)data * 32U;
 
             if (channel->retrigger_sound) {
-                ch_play_sample(channel, inst, data, inst->sample_length);
+                ch_play_sample(channel, inst, offset, inst->sample_length);
                 channel->retrigger_sound = false;
             } else {
-                ch_set_sample_data(channel, inst, data, inst->sample_length);
+                ch_set_sample_data(channel, inst, offset, inst->sample_length);
             }
 
-            ch_set_loop_with_data(channel, inst, data, inst->sample_length);
+            ch_set_loop_with_data(channel, inst, offset, inst->sample_length);
             break;
         }
     }
@@ -178,21 +178,19 @@ static void dm1_portamento_handler(Dm1ChannelInfo* channel, Dm1Instrument* inst)
         if (channel->period == 0)
             channel->period = (uint16_t)(dm1_period(channel->frequency_data) + channel->bend_rate_frequency);
         else {
-            uint16_t period = channel->period;
-            uint16_t wanted_period = (uint16_t)(dm1_period(channel->frequency_data) + channel->bend_rate_frequency);
+            int32_t period = channel->period;
+            int32_t wanted_period = (uint16_t)(dm1_period(channel->frequency_data) + channel->bend_rate_frequency);
 
             if (period > wanted_period) {
                 period -= inst->portamento;
                 if (period < wanted_period)
-                    channel->period = wanted_period;
-                else
-                    channel->period = period;
+                    period = wanted_period;
+                channel->period = (uint16_t)period;
             } else if (period < wanted_period) {
                 period += inst->portamento;
                 if (period > wanted_period)
-                    channel->period = wanted_period;
-                else
-                    channel->period = period;
+                    period = wanted_period;
+                channel->period = (uint16_t)period;
             }
         }
     }
@@ -671,7 +669,9 @@ static bool dm1_load(Dm1Module* m, const uint8_t* data, size_t size) {
     reader_init(&reader, data, size);
 
     // Check mark
-    uint8_t mark[4];
+    if (size < 4)
+        return false;
+    uint8_t mark[4] = { 0 };
     reader_read(&reader, mark, 4);
     if (memcmp(mark, "ALL ", 4) != 0)
         return false;

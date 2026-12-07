@@ -499,16 +499,18 @@ static void qc_do_arpeggio(QcModule* m, QcChannelInfo* ci, QcChannel* ch) {
 }
 
 static void qc_do_slide_up(QcChannelInfo* ci, QcChannel* ch) {
-    ci->period -= ci->track_line.effect_arg;
-    if (ci->period < 113)
-        ci->period = 113;
+    int32_t period = (int32_t)ci->period - (int32_t)ci->track_line.effect_arg;
+    if (period < 113)
+        period = 113;
+    ci->period = (uint16_t)period;
     qc_ch_set_amiga_period(ch, ci->period);
 }
 
 static void qc_do_slide_down(QcChannelInfo* ci, QcChannel* ch) {
-    ci->period += ci->track_line.effect_arg;
-    if (ci->period > 856)
-        ci->period = 856;
+    int32_t period = (int32_t)ci->period + (int32_t)ci->track_line.effect_arg;
+    if (period > 856)
+        period = 856;
+    ci->period = (uint16_t)period;
     qc_ch_set_amiga_period(ch, ci->period);
 }
 
@@ -707,16 +709,18 @@ static void qc_do_set_filter(QcChannelInfo* ci) {
 }
 
 static void qc_do_fine_slide_up(QcChannelInfo* ci, QcChannel* ch) {
-    ci->period -= (uint16_t)(ci->track_line.effect_arg & 0x0f);
-    if (ci->period < 113)
-        ci->period = 113;
+    int32_t period = (int32_t)ci->period - (int32_t)(ci->track_line.effect_arg & 0x0f);
+    if (period < 113)
+        period = 113;
+    ci->period = (uint16_t)period;
     qc_ch_set_amiga_period(ch, ci->period);
 }
 
 static void qc_do_fine_slide_down(QcChannelInfo* ci, QcChannel* ch) {
-    ci->period += (uint16_t)(ci->track_line.effect_arg & 0x0f);
-    if (ci->period > 856)
-        ci->period = 856;
+    int32_t period = (int32_t)ci->period + (int32_t)(ci->track_line.effect_arg & 0x0f);
+    if (period > 856)
+        period = 856;
+    ci->period = (uint16_t)period;
     qc_ch_set_amiga_period(ch, ci->period);
 }
 

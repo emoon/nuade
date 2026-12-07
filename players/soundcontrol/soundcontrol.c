@@ -683,9 +683,8 @@ static void sc3x_process_voice6(ScModule* m) {
 
         if (track[pos] != 0x00) {
             uint8_t dat1 = (uint8_t)(track[pos + 2] - 1);
+            // Original 68k runs `andi.w #$3f,d1; btst #6,d1; ori.w #$ff10,d1`, so the sign-extension is dead.
             uint16_t dat2 = (uint16_t)(track[pos + 3] & 0x3f);
-            if ((dat2 & 0x40) != 0)
-                dat2 |= 0xff10;
 
             if (dat1 == 4) {
                 m->voices_3x[0].transpose = (int8_t)dat2;
@@ -886,9 +885,8 @@ static void sc40_process_voice6(ScModule* m) {
 
             uint8_t dat1 = (uint8_t)(track[pos + 2] - 1);
 
+            // Original 68k runs `andi.w #$3f,d1; btst #6,d1; ori.w #$ff10,d1`, so the sign-extension is dead.
             uint16_t dat2 = (uint16_t)(track[pos + 3] & 0x3f);
-            if ((dat2 & 0x40) != 0)
-                dat2 |= 0xff10;
 
             if (dat1 == 4) {
                 m->voices_40_50[0].transpose = (int16_t)dat2;
@@ -1599,8 +1597,8 @@ bool sc_sample_pcm(const ScModule* module, int n, const int8_t** data, uint32_t*
         return false;
     const uint32_t available = (uint32_t)sample->sample_data_length;
     // the 3.x player loops only from a loop start above 0, the later ones from any loop end above the start
-    const bool loops = sample->loop_end > sample->loop_start
-                       && (module->module_type != SC_TYPE_3X || sample->loop_start != 0);
+    const bool loops
+        = sample->loop_end > sample->loop_start && (module->module_type != SC_TYPE_3X || sample->loop_start != 0);
     uint32_t end = sample->length;
     *loop_start = 0;
     *loop_length = 0;

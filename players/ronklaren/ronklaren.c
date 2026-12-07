@@ -1044,20 +1044,20 @@ static void do_effect_phasing(RkVoiceInfo* vi, RkInstrument* instr, RkModule* m)
 
 static void do_effect_portamento(RkVoiceInfo* vi, RkChannel* ch) {
     if (vi->portamento_increment != 0) {
-        uint16_t period = vi->period;
+        int32_t period = vi->period;
 
-        if (period <= vi->portamento_end_period) {
+        if (period <= (int32_t)vi->portamento_end_period) {
             period += vi->portamento_increment;
-            if (period > vi->portamento_end_period)
+            if (period > (int32_t)vi->portamento_end_period)
                 period = vi->portamento_end_period;
         } else {
             period -= vi->portamento_increment;
-            if (period < vi->portamento_end_period)
+            if (period < (int32_t)vi->portamento_end_period)
                 period = vi->portamento_end_period;
         }
 
-        vi->period = period;
-        channel_set_amiga_period(ch, period);
+        vi->period = (uint16_t)period;
+        channel_set_amiga_period(ch, vi->period);
     }
 }
 

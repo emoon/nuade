@@ -183,13 +183,19 @@ static VsWaveform* vs_get_waveform(VsModule* m, int idx) {
 // IChannel / Paula simulation
 
 static void paula_set_address(VsPaulaChannel* c, const int8_t* data, uint32_t size, uint32_t offset) {
-    c->pending_sample = data;
-    c->pending_size = size;
-    c->pending_offset = offset;
+    if (c->pending_sample != data || c->pending_size != size || c->pending_offset != offset) {
+        c->pending_sample = data;
+        c->pending_size = size;
+        c->pending_offset = offset;
+        c->dirty = true;
+    }
 }
 
 static void paula_set_length(VsPaulaChannel* c, uint16_t length_words) {
-    c->paula_length = length_words;
+    if (c->paula_length != length_words) {
+        c->paula_length = length_words;
+        c->dirty = true;
+    }
 }
 
 static void paula_set_period(VsPaulaChannel* c, uint16_t period) {
@@ -253,6 +259,8 @@ static VsOffsetInfo* load_all_offsets(VsReader* reader, int song_offset, int foo
     int min_offset = footer_offset;
     int capacity = 64;
     VsOffsetInfo* offsets = (VsOffsetInfo*)calloc(capacity, sizeof(VsOffsetInfo));
+    if (!offsets)
+        return nullptr;
     int count = 0;
 
     for (;;) {
@@ -540,8 +548,12 @@ static bool load_subsong(VsModule* m, VsReader* reader, int song_offset, int foo
         return false;
 
     // Allocate data array
-    song->data_count = num_offsets;
     song->data = (VsModuleData*)calloc(num_offsets, sizeof(VsModuleData));
+    if (!song->data) {
+        free(offsets);
+        return false;
+    }
+    song->data_count = num_offsets;
 
     // Load tracks (first pass: load ones already typed as TRACK)
     for (int i = 0; i < num_offsets; i++) {
@@ -725,6 +737,8 @@ static bool load_module(VsModule* m, const uint8_t* data, size_t size) {
         return false;
 
     int* song_offsets = (int*)malloc(song_count * sizeof(int));
+    if (!song_offsets)
+        return false;
     for (int i = 0; i < song_count; i++)
         song_offsets[i] = (int)((uint32_t)footer_offset + (uint32_t)reader_read_b_int32(&reader));
 
@@ -733,8 +747,12 @@ static bool load_module(VsModule* m, const uint8_t* data, size_t size) {
         return false;
     }
 
-    m->num_subsongs = song_count;
     m->subsongs = (VsSongInfo*)calloc(song_count, sizeof(VsSongInfo));
+    if (!m->subsongs) {
+        free(song_offsets);
+        return false;
+    }
+    m->num_subsongs = song_count;
 
     for (int i = 0; i < song_count; i++) {
         if (!load_subsong(m, &reader, song_offsets[i], footer_offset, &m->subsongs[i])) {
@@ -1615,15 +1633,37 @@ static float channel_pan(int channel) {
 
 // Hand the registers the tick wrote to the voice.
 static void sync_voice(VsModule* m, int channel) {
+    VsVoiceInfo* v = &m->voices[channel];
     VsPaulaChannel* c = &m->channels[channel];
     const uint32_t index = (uint32_t)channel;
 
-    // The silent 32-byte sample Paula starts on runs out a few milliseconds after its period is set, and the audio
-    // interrupt then latches the address the tick just wrote: the one-shot's end is within this tick.
-    if (!c->latched && c->period != 0) {
-        audio_interrupt(m, channel);
-        nuade_voice_queue(m->output, index, &c->loop);
-        c->latched = true;
+    // Latch on initial start, mode/buffer changes, and per-wrap interrupts in frequency-mapped mode.
+    if (c->period != 0) {
+        NuadeVoiceState st;
+        nuade_voice_get_state(m->output, index, &st);
+        const uint32_t wraps = st.wraps - c->last_wraps;
+        c->last_wraps = st.wraps;
+
+        if (!c->latched) {
+            audio_interrupt(m, channel);
+            nuade_voice_queue(m->output, index, &c->loop);
+            c->latched = true;
+            c->dirty = false;
+        } else if (v->synthesis_mode & VS_SYNTH_FREQUENCY_MAPPED) {
+            uint32_t interrupts = wraps;
+            if (interrupts == 0 && (c->dirty || v->new_note))
+                interrupts = 1;
+            if (interrupts > 0) {
+                for (uint32_t i = 0; i < interrupts; i++)
+                    audio_interrupt(m, channel);
+                nuade_voice_queue(m->output, index, &c->loop);
+                c->dirty = false;
+            }
+        } else if (c->dirty) {
+            audio_interrupt(m, channel);
+            nuade_voice_queue(m->output, index, &c->loop);
+            c->dirty = false;
+        }
     }
 
     // A muted voice or instrument keeps running; only its volume is dropped.

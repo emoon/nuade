@@ -729,7 +729,7 @@ static void update_effects(SaModule* m);
 static void update_voice_effect(SaModule* m, SaVoiceInfo* voice, SaChannel* channel);
 static SaPeriodInfo do_arpeggio(SaModule* m, SaVoiceInfo* voice, SaInstrument* instr);
 static void do_portamento(SaPeriodInfo* pi, SaVoiceInfo* voice);
-static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice, SaInstrument* instr);
+static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice);
 static void do_amf(SaModule* m, SaPeriodInfo* pi, SaVoiceInfo* voice, SaInstrument* instr);
 static void do_slide(SaModule* m, SaPeriodInfo* pi, SaVoiceInfo* voice);
 static void do_adsr(SaModule* m, SaVoiceInfo* voice, SaChannel* channel, SaInstrument* instr);
@@ -1002,7 +1002,7 @@ static void play_sample_instrument(SaModule* m, SaVoiceInfo* voice, SaChannel* c
         uint32_t loop_length = 0;
 
         if (instr->repeat_length == 0)
-            loop_length = instr->waveform_length;
+            loop_length = instr->waveform_length * 2U;
         else if (instr->repeat_length != 1) {
             play_length += instr->repeat_length;
 
@@ -1144,7 +1144,7 @@ static void update_voice_effect(SaModule* m, SaVoiceInfo* voice, SaChannel* chan
 
     SaPeriodInfo pi = do_arpeggio(m, voice, instr);
     do_portamento(&pi, voice);
-    do_vibrato(&pi, voice, instr);
+    do_vibrato(&pi, voice);
     do_amf(m, &pi, voice, instr);
     do_slide(m, &pi, voice);
 
@@ -1243,16 +1243,16 @@ static void do_portamento(SaPeriodInfo* pi, SaVoiceInfo* voice) {
 
 // DoVibrato
 
-static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice, SaInstrument* instr) {
+static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice) {
     if (voice->vibrato_delay != 255) {
         if (voice->vibrato_delay == 0) {
             int8_t vib_val = s_vibrato[voice->vibrato_position];
-            uint16_t vib_level = instr->vibrato_level;
+            uint16_t vib_level = voice->vibrato_level;
 
             if (vib_val != 0 && vib_level != 0)
                 pi->period += (uint16_t)((vib_val * 4) / (int16_t)vib_level);
 
-            voice->vibrato_position = (uint16_t)((voice->vibrato_position + instr->vibrato_speed) & 0xff);
+            voice->vibrato_position = (uint16_t)((voice->vibrato_position + voice->vibrato_speed) & 0xff);
         } else
             voice->vibrato_delay--;
     }
@@ -2196,7 +2196,7 @@ bool sa_instrument_pcm(const SaModule* module, int inst, const int8_t** data, ui
     uint32_t start = 0;
     uint32_t loop = 0;
     if (in->repeat_length == 0) {
-        loop = in->waveform_length;
+        loop = in->waveform_length * 2U;
     } else if (in->repeat_length != 1) {
         play_length += in->repeat_length;
         start = in->waveform_length * 2U;

@@ -123,16 +123,25 @@ static uint32_t sf_pop(SfVoiceInfo* v) {
 
 static void sf_ch_mute(SfChannel* c) {
     c->active = false;
+    c->queue_pending = false;
 }
 
-static void sf_ch_play(SfChannel* c, int8_t* data, uint32_t start, uint32_t len) {
+static void sf_ch_play(SfChannel* c, int8_t* data, uint32_t data_size, uint32_t start, uint32_t len) {
     c->sample_data = data;
+    c->sample_data_size = data_size;
     c->sample_offset = start;
     c->sample_length = start + len;
     c->loop_start = 0;
     c->loop_length = 0;
     c->active = true;
     c->play_pending = true;
+    c->queue_pending = false;
+}
+
+static void sf_ch_queue_release(SfChannel* c, uint32_t offset, uint32_t len) {
+    c->queue_pending = true;
+    c->queue_offset = offset;
+    c->queue_length = len;
 }
 
 static void sf_ch_set_loop(SfChannel* c, uint32_t start, uint32_t len) {
@@ -497,11 +506,11 @@ static bool sf_new_note(SfModule* m, SfVoiceInfo* v, SfChannel* ch, SfInstrument
     if (instr->dasr_sustain_offset != 0) {
         const uint32_t loop_start = sf_min_u32(instr->dasr_sustain_offset * 2U, limit);
         const uint32_t loop_end = sf_min_u32(instr->dasr_release_offset * 2U, limit);
-        sf_ch_play(ch, sdata, 0, loop_end);
+        sf_ch_play(ch, sdata, limit, 0, loop_end);
         sf_ch_set_loop(ch, loop_start, loop_end > loop_start ? loop_end - loop_start : 0);
     } else {
         const uint32_t length = sf_min_u32(instr->sample_length * 2U, limit);
-        sf_ch_play(ch, sdata, 0, length);
+        sf_ch_play(ch, sdata, limit, 0, length);
         if (!(flags & SF_FLAG_ONE_SHOT))
             sf_ch_set_loop(ch, 0, length);
     }
@@ -534,13 +543,15 @@ static void sf_modulator(SfModule* m, SfVoiceInfo* v, SfChannel* ch, SfInstrumen
             if (v->portamento_counter == 0) {
                 v->portamento_counter = instr->portamento_speed;
                 if (v->period < v->active_period) {
-                    v->active_period -= instr->portamento_step;
-                    if (v->active_period < v->period)
-                        v->active_period = v->period;
+                    int32_t period = (int32_t)v->active_period - (int32_t)instr->portamento_step;
+                    if (period < (int32_t)v->period)
+                        period = v->period;
+                    v->active_period = (uint16_t)period;
                 } else {
-                    v->active_period += instr->portamento_step;
-                    if (v->active_period > v->period)
-                        v->active_period = v->period;
+                    int32_t period = (int32_t)v->active_period + (int32_t)instr->portamento_step;
+                    if (period > (int32_t)v->period)
+                        period = v->period;
+                    v->active_period = (uint16_t)period;
                 }
             }
         }
@@ -607,9 +618,11 @@ static void sf_modulator(SfModule* m, SfVoiceInfo* v, SfChannel* ch, SfInstrumen
                 else {
                     v->envelope_state = SF_ENV_RELEASE;
                     v->envelope_counter = 0;
-                    if ((flags & SF_FLAG_ONE_SHOT) && instr->dasr_sustain_offset != 0) {
-                        // SetSample for DASR release
-                        // channel.SetSample(sustainOff*2, (releaseOff - sustainOff)*2)
+                    if ((flags & SF_FLAG_ONE_SHOT) && instr->dasr_sustain_offset != 0 && ch->sample_data != nullptr) {
+                        const uint32_t instr_limit = instr->sample_length * 2U;
+                        const uint32_t limit = sf_min_u32(ch->sample_data_size, instr_limit);
+                        const uint32_t rel_start = sf_min_u32(instr->dasr_release_offset * 2U, limit);
+                        sf_ch_queue_release(ch, rel_start, limit > rel_start ? limit - rel_start : 0);
                         v->note_start_flag = 2;
                     }
                 }
@@ -1476,8 +1489,20 @@ static void sf_sync_voice(SfModule* m, int channel) {
         c->note = m->voices[channel].note;
         c->instrument = m->voices[channel].current_instrument;
         nuade_voice_play(m->nuade_voices, index, &sample, c->sample_offset);
+    } else if (c->queue_pending) {
+        if (c->queue_length > 0) {
+            const NuadeSample tail = { .data = c->sample_data + c->queue_offset,
+                                       .format = NuadeSampleFormat_S8,
+                                       .length = c->queue_length,
+                                       .loop_start = 0,
+                                       .loop_length = 0 };
+            nuade_voice_queue(m->nuade_voices, index, &tail);
+        } else {
+            nuade_voice_stop(m->nuade_voices, index);
+        }
     }
     c->play_pending = false;
+    c->queue_pending = false;
 
     const bool silent = c->period == 0;
     nuade_voice_set_pitch(m->nuade_voices, index, silent ? 0.0 : nuade_paula_period_hz(c->period));

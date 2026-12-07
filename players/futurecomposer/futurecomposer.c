@@ -260,7 +260,7 @@ static void fc_new_note(FcModule* m, uint32_t chan) {
         ch_mute(ch);
 
         // Find the volume sequence
-        uint8_t inst = (uint8_t)((info & 0x3f) + voi->sound_transpose);
+        int inst = (uint8_t)((info & 0x3f) + voi->sound_transpose);
         voi->shown_note = voi->cur_note + voi->transpose;
         voi->shown_inst = inst < m->vol_num ? inst : -1;
         if (inst >= m->vol_num)

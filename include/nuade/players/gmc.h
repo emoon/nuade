@@ -59,9 +59,9 @@ typedef struct GmcPattern {
 
 typedef struct GmcSample {
     int8_t* data;
-    uint16_t length;
-    uint16_t loop_start;
-    uint16_t loop_length;
+    uint32_t length;
+    uint32_t loop_start;
+    uint32_t loop_length;
     uint16_t volume;
 } GmcSample;
 

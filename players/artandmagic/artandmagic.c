@@ -187,7 +187,7 @@ static SampleEntry read_sample_entry(const AamPlayer* p, uint8_t number) {
     return (SampleEntry) { .start = record.start - LOAD_ADDRESS,
                            .length_words = (uint16_t)(record.length >> 1),
                            .repeat_start = record.repeat_start - LOAD_ADDRESS,
-                           .repeat_words = (uint16_t)(record.length - (record.repeat_start - record.start)) >> 1 };
+                           .repeat_words = (uint16_t)((record.length - (record.repeat_start - record.start)) >> 1) };
 }
 
 // Paula reads from an even address; an address past the file has nothing to play.

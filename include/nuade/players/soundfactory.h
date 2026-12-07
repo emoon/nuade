@@ -129,14 +129,18 @@ typedef struct SfSongInfo {
 typedef struct SfChannel {
     bool active;
     int8_t* sample_data;
+    uint32_t sample_data_size;
     uint32_t sample_offset;
     uint32_t sample_length;
     uint32_t loop_start;
     uint32_t loop_length;
     uint16_t period;
     uint16_t volume;
-    bool play_pending; // a new sample starts at the end of this tick
-    int note;          // the note and instrument of the sample last started, -1 before the first
+    bool play_pending;  // a new sample starts at the end of this tick
+    bool queue_pending; // a deferred release tail queues at the end of this tick
+    uint32_t queue_offset;
+    uint32_t queue_length;
+    int note; // the note and instrument of the sample last started, -1 before the first
     int instrument;
 } SfChannel;
 
