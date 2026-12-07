@@ -231,7 +231,7 @@ bool jmf_waveform_pcm(const JmfPlayer* player, uint32_t waveform, const int8_t**
     if ((uint64_t)offset + (uint64_t)words * 2 > m->size) {
         return false;
     }
-    *data = (const int8_t*)player->chip + offset;
+    *data = (const int8_t*)m->bytes + offset;
     *frames = words * 2;
     return true;
 }

@@ -1101,6 +1101,7 @@ static void qc_play_tick(QcModule* m) {
     if (m->end_reached) {
         m->loop_count++;
         m->end_reached = false;
+        qc_clear_visited(m);
         qc_mark_visited(m, m->playing_info.current_position);
     }
 }
@@ -1287,7 +1288,7 @@ int qc_get_num_patterns(const QcModule* module) {
 }
 
 int qc_get_pattern_rows(const QcModule* module, int pattern) {
-    if (!module || pattern < 0 || pattern >= module->number_of_patterns)
+    if (!module || !module->patterns || pattern < 0 || pattern >= 256 || !module->patterns[pattern].tracks)
         return 0;
     return module->patterns[pattern].number_of_rows + 1;
 }
@@ -1298,7 +1299,7 @@ int qc_get_num_positions(const QcModule* module) {
 
 void qc_get_cell(const QcModule* module, int pattern, int row, int channel, uint8_t* sample, int8_t* note,
                  uint8_t* effect, uint8_t* effect_arg) {
-    if (!module || pattern < 0 || pattern >= module->number_of_patterns || channel < 0 || channel >= 4) {
+    if (!module || !module->patterns || pattern < 0 || pattern >= 256 || channel < 0 || channel >= 4) {
         if (sample)
             *sample = 0;
         if (note)
@@ -1334,7 +1335,7 @@ void qc_get_cell(const QcModule* module, int pattern, int row, int channel, uint
 
 void qc_set_cell(QcModule* module, int pattern, int row, int channel, uint8_t sample, int8_t note, uint8_t effect,
                  uint8_t effect_arg) {
-    if (!module || pattern < 0 || pattern >= module->number_of_patterns || channel < 0 || channel >= 4)
+    if (!module || !module->patterns || pattern < 0 || pattern >= 256 || channel < 0 || channel >= 4)
         return;
     QcPattern* pat = &module->patterns[pattern];
     if (!pat->tracks || row < 0 || row > pat->number_of_rows)

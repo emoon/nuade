@@ -1821,14 +1821,14 @@ int fred_replace_module(FredModule* module, const uint8_t* data, size_t size) {
     for (int ch = 0; ch < 4; ch++) {
         FredChannelInfo* c = &module->channels[ch];
         FredMixChannel* mc = &module->mix_channels[ch];
-        int8_t idx = c->position_table ? c->position_table[c->position] : 0;
+        int8_t idx = (c->position_table && c->position < FRED_POSITION_COUNT) ? c->position_table[c->position] : 0;
         int track = idx < 0 ? 0 : idx;
         const uint8_t* old_t = module->tracks[track];
         int cur_tick
             = track_lines_before(old_t, module->track_sizes[track], c->track_position) * tempo - c->track_duration;
 
         c->position_table = next->positions[module->current_song][ch];
-        int8_t nidx = c->position_table[c->position];
+        int8_t nidx = c->position < FRED_POSITION_COUNT ? c->position_table[c->position] : 0;
         int ntrack = nidx < 0 ? 0 : nidx;
         c->track_table = next->tracks[ntrack];
         track_seek(c->track_table, next->track_sizes[ntrack], tempo, cur_tick, &c->track_position, &c->track_duration);

@@ -180,6 +180,7 @@ struct Sd2Module {
     uint32_t image_size;
     uint32_t instruments_offset;
     Sd2Instrument* instruments;
+    Sd2Instrument* play_instruments; // playback copy of instruments, modified by effect 0x75
     int32_t instrument_count;
     Sd2Sample* samples;
     int32_t sample_count;

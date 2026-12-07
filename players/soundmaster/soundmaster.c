@@ -413,6 +413,7 @@ SmstPlayer* smst_create(const uint8_t* data, size_t size) {
         smst_destroy(p);
         return nullptr;
     }
+    copy_builtin_slots(&p->module);
     p->subsongs = smst_count_subsongs(&p->module);
     return p;
 }

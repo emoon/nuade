@@ -188,6 +188,14 @@ bool bth_sample_pcm(const BthPlayer* p, uint32_t index, const int8_t** data, uin
     if (bytes == 0 || at >= m->size || bytes > m->size - at) {
         return false;
     }
+    if (loop_to > bytes) {
+        loop_to = bytes;
+    }
+    loop_to &= ~1u;
+    if (loop_to <= loop_from) {
+        loop_from = 0;
+        loop_to = 0;
+    }
     *data = (const int8_t*)m->data + at;
     *length = bytes;
     *loop_start = loop_from;

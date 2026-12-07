@@ -1340,8 +1340,13 @@ static bool init_playback_copies(DmModule* m) {
             return false;
         for (uint32_t i = 0; i < m->number_of_waveforms; i++) {
             m->play_waveforms[i] = (int8_t*)calloc(DM_WAVEFORM_SIZE, sizeof(int8_t));
-            if (!m->play_waveforms[i])
+            if (!m->play_waveforms[i]) {
+                for (uint32_t j = 0; j < i; j++)
+                    free(m->play_waveforms[j]);
+                free(m->play_waveforms);
+                m->play_waveforms = nullptr;
                 return false;
+            }
         }
     }
     if (m->number_of_instruments > 0)

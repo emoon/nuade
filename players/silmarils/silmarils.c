@@ -275,10 +275,14 @@ uint32_t sil_slot_count(const SilPlayer* player) {
 
 bool sil_slot_pcm(const SilPlayer* player, uint32_t slot, const int8_t** data, uint32_t* length, uint32_t* loop_start,
                   uint32_t* loop_length) {
-    if (slot >= SIL_SLOTS || player->script_initial.slots[slot].sample == 0) {
+    if (slot >= SIL_SLOTS) {
         return false;
     }
-    const uint32_t sample = player->script_initial.slots[slot].sample;
+    const uint32_t sample = player->script.slots[slot].sample != 0 ? player->script.slots[slot].sample
+                                                                   : player->script_initial.slots[slot].sample;
+    if (sample == 0) {
+        return false;
+    }
     SilBlock header;
     if (sample < SIL_SAMPLE_HEADER || !sil_block_read(&player->memory, sample - SIL_SAMPLE_HEADER, &header)
         || header.size <= SIL_SAMPLE_HEADER) {

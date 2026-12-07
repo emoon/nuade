@@ -4,8 +4,10 @@
 #include <nuade/players/tronic.h>
 
 #include "nuade_base.h"
+#include "nuade_utils.h"
 #include "tronic_internal.h"
 #include <stdlib.h>
+#include <string.h>
 
 #define ENVELOPE_STAGE_BYTES 3
 #define ENVELOPE_END_POS 0x0F
@@ -25,7 +27,8 @@ static const int8_t* sample_pointer(TronicModule* module, int64_t at, uint16_t w
         module->overrun = true;
         return tronic_silence(module);
     }
-    return (const int8_t*)(module->data + at);
+    const uint8_t* base = module->play_data != nullptr ? module->play_data : module->data;
+    return (const int8_t*)(base + at);
 }
 
 static int64_t sample_start(TronicModule* module, uint8_t number) {
@@ -95,9 +98,9 @@ void tronic_sample_repeat(TronicModule* module, TronicVoice* voice, bool clear_f
         module->overrun = true;
         return;
     }
-    if (clear_first_word) {
-        module->data[start] = 0;
-        module->data[start + 1] = 0;
+    if (clear_first_word && module->play_data != nullptr) {
+        module->play_data[start] = 0;
+        module->play_data[start + 1] = 0;
     }
     voice->paula.lc = sample_pointer(module, start + (int16_t)instrument->loop_offset, instrument->loop_words);
 }
@@ -336,6 +339,12 @@ TronicPlayer* tronic_create(const uint8_t* data, size_t size) {
         free(player);
         return nullptr;
     }
+    player->module.play_data = nuade_paula_padded_copy(player->module.data, player->module.size);
+    if (player->module.play_data == nullptr) {
+        tronic_module_free(&player->module);
+        free(player);
+        return nullptr;
+    }
     return player;
 }
 
@@ -357,6 +366,9 @@ bool tronic_probe(const uint8_t* data, size_t size) {
 bool tronic_start(TronicPlayer* player, NuadeVoices* voices) {
     if (player == nullptr || voices == nullptr) {
         return false;
+    }
+    if (player->module.play_data != nullptr) {
+        memcpy(player->module.play_data, player->module.data, player->module.size);
     }
     TronicSong* song = &player->song;
     *song = (TronicSong) { .speed = TRONIC_DEFAULT_SPEED, .max_volume = TRONIC_FULL_VOLUME };

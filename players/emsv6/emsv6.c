@@ -84,8 +84,9 @@ E6Sample e6_module_sample(const Ems6Module* m, uint32_t instrument) {
         const uint32_t repeat = e6_module_u32(m, start + SVX_REPEAT);
         sample.data = start + SVX_DATA;
         if (repeat != 0) {
+            const uint64_t total = (uint64_t)one_shot + repeat;
             sample.kind = E6SampleKind_Looped;
-            sample.length = one_shot + repeat;
+            sample.length = total <= UINT32_MAX ? (uint32_t)total : 0;
             sample.loop_start = one_shot;
             sample.loop_length = repeat;
             return sample;
@@ -308,6 +309,9 @@ bool ems6_instrument_pcm(const Ems6Player* player, uint32_t inst, const int8_t**
         sample.length = end > sample.data ? (end - sample.data) / sample.loop_length * sample.loop_length : 0;
     }
     if (sample.data >= m->size || sample.length == 0 || sample.length > m->size - sample.data) {
+        return false;
+    }
+    if (sample.kind != E6SampleKind_Raw && (uint64_t)sample.loop_start + sample.loop_length > sample.length) {
         return false;
     }
     *data = (const int8_t*)m->data + sample.data;

@@ -566,6 +566,7 @@ static void play_tick(OktModule* m) {
     if (m->end_reached) {
         m->loop_count++;
         m->end_reached = false;
+        clear_visited(m);
         mark_position_visited(m, m->song_pos);
     }
 }

@@ -73,31 +73,52 @@ static void wr16(Dm2Module* m, uint32_t at, uint16_t v) {
 // Start-up ($1fc, $36c)
 
 // Where the player's start-up finds the parts of the song.
-static void locate_song(const Dm2Module* m, Dm2Vars* v) {
-    uint32_t p = DM2_SONG_HEADER + 16;
-    v->tracks[0] = p;
+static bool locate_song(const Dm2Module* m, Dm2Vars* v) {
+    uint64_t p = DM2_SONG_HEADER + 16;
+    if (p > m->file_size)
+        return false;
+    v->tracks[0] = (uint32_t)p;
     for (int i = 1; i < DM2_CHANNELS; i++) {
         p += rd16(m, DM2_SONG_HEADER + 4 * (uint32_t)i - 2);
-        v->tracks[i] = p;
+        if (p > m->file_size)
+            return false;
+        v->tracks[i] = (uint32_t)p;
     }
     p += rd16(m, DM2_SONG_HEADER + 4 * 3 + 2);
+    if (p > m->file_size)
+        return false;
 
-    const uint32_t block_bytes = rd32(m, p);
+    const uint32_t block_bytes = rd32(m, (uint32_t)p);
     p += 4;
-    v->blocks = p;
+    if (p > m->file_size)
+        return false;
+    v->blocks = (uint32_t)p;
     p += block_bytes;
-    v->inst_offsets = p;
+    if (p > m->file_size)
+        return false;
+    v->inst_offsets = (uint32_t)p;
     p += 2 * DM2_INSTRUMENTS;
-    const uint32_t inst_bytes = rd16(m, p);
+    if (p > m->file_size)
+        return false;
+    const uint32_t inst_bytes = rd16(m, (uint32_t)p);
     p += 2;
-    v->inst_base = p;
+    if (p > m->file_size)
+        return false;
+    v->inst_base = (uint32_t)p;
     p += inst_bytes;
-    const uint32_t wave_bytes = rd32(m, p);
+    if (p > m->file_size)
+        return false;
+    const uint32_t wave_bytes = rd32(m, (uint32_t)p);
     p += 4;
-    v->waveforms = p;
+    if (p > m->file_size)
+        return false;
+    v->waveforms = (uint32_t)p;
     p += wave_bytes;
-    v->sample_offsets = p + 0x40;
-    v->sample_base = p + 0x60;
+    if (p + 0x60 > m->file_size)
+        return false;
+    v->sample_offsets = (uint32_t)(p + 0x40);
+    v->sample_base = (uint32_t)(p + 0x60);
+    return true;
 }
 
 // A voice starts from the record the module was saved with; start-up resets some fields and leaves the others.
@@ -128,13 +149,14 @@ static void init_voice(const Dm2Module* m, int index, Dm2Voice* v) {
     v->shown_instrument = -1;
 }
 
-static void init_sound(Dm2Module* m) {
+static bool init_sound(Dm2Module* m) {
     memcpy(m->image, m->file, m->file_size);
     memset(m->image + m->file_size, 0, m->image_size - m->file_size);
 
     Dm2Vars* v = &m->vars;
     const uint32_t vars = DM2_VARS;
-    locate_song(m, v);
+    if (!locate_song(m, v))
+        return false;
     v->noise_seed = rd32(m, vars + 0x2a);
     v->master_volume = (int8_t)rd8(m, vars + 0x2e);
     v->speed = (int8_t)rd8(m, vars + 0x2f);
@@ -148,6 +170,7 @@ static void init_sound(Dm2Module* m) {
     m->loop_count = 0;
     m->wrapped_mask = 0;
     m->tick_number = 0;
+    return true;
 }
 
 // Play routine ($3bc, $49e)
@@ -524,12 +547,7 @@ Dm2Module* dm2_create(const uint8_t* data, size_t size) {
         return nullptr;
     }
     memcpy(m->file, data, size);
-    init_sound(m);
-
-    // The parts of the song must lie in the file.
-    const Dm2Vars* v = &m->vars;
-    if (v->blocks > size || v->inst_offsets > size || v->inst_base > size || v->waveforms > size
-        || v->sample_offsets > size || v->sample_base > size) {
+    if (!init_sound(m)) {
         dm2_destroy(m);
         return nullptr;
     }
@@ -565,8 +583,7 @@ bool dm2_start(Dm2Module* module, int subsong, NuadeVoices* voices) {
         return false;
 
     module->voices = voices;
-    init_sound(module);
-    return true;
+    return init_sound(module);
 }
 
 // Display
@@ -633,6 +650,8 @@ static uint16_t file_u16(const Dm2Module* m, uint32_t at) {
 
 // The bytes of the instrument records: the area ends where the waveforms' size word starts.
 static uint32_t instrument_area_size(const Dm2Module* m) {
+    if (m->vars.waveforms < 4 || m->vars.waveforms - 4 < m->vars.inst_base)
+        return 0;
     return m->vars.waveforms - 4 - m->vars.inst_base;
 }
 

@@ -58,7 +58,8 @@ typedef struct TronicSequence {
 } TronicSequence;
 
 typedef struct TronicModule {
-    uint8_t* data; // the file, writable (the replayer clears a word of a sample) and followed by zeros for Paula
+    uint8_t* data;      // immutable copy of the file, followed by zeros for Paula
+    uint8_t* play_data; // playback copy of data (replayer clears first word of played samples)
     size_t size;
     // Set by a read or a sample pointer outside the file; the open-time check proves that the song never does.
     bool overrun;

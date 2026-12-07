@@ -365,6 +365,12 @@ static void relocate_long(JdModule* m, int64_t at) {
 // address, and the repeat address with it, of every record that has a sample address.
 
 static void relocate_records(JdModule* m, int64_t first_record, int64_t end) {
+    if (first_record < 0) {
+        return;
+    }
+    if (end > (int64_t)m->size) {
+        end = (int64_t)m->size;
+    }
     for (int64_t at = first_record; at < end; at += INSTRUMENT_RECORD_SIZE) {
         InstrumentRecord record = read_record(m, at);
         if (record.sample == 0) {

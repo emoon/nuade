@@ -711,6 +711,7 @@ bool sfx_start(SfxModule* module, int subsong, NuadeVoices* voices) {
 
     module->voices = voices;
     clear_visited(module);
+    mark_position_as_visited(module, 0);
     initialize_sound(module, 0);
     return true;
 }

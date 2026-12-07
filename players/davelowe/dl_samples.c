@@ -194,30 +194,32 @@ bool dl_sample_pcm(DlPlayer* player, uint32_t n, int* instrument, const int8_t**
         return false;
     }
     // a sound that runs past the module plays zeros, which are not worth a file
-    uint32_t size = (uint32_t)r.length_words * 2;
+    uint64_t size = (uint64_t)r.length_words * 2;
     *loop_start = 0;
     *loop_length = 0;
     if (r.state != DlSampleState_Immediate && r.loop_length_words > 1 && (r.loop_address & ~1u) >= start) {
         // the loop part follows the first part in the module (the attack is a prefix of the sound)
         const uint32_t loop_at = (r.loop_address & ~1u) - start;
         const uint32_t loop_size = (uint32_t)r.loop_length_words * 2;
-        if (loop_at + loop_size > size) {
-            size = loop_at + loop_size;
+        const uint64_t loop_end = (uint64_t)loop_at + loop_size;
+        if (loop_end > size) {
+            size = loop_end;
         }
         *loop_start = loop_at;
         *loop_length = loop_size;
     }
-    if (size > image->module_size - start) {
-        size = image->module_size - start;
+    const uint32_t avail = image->module_size - start;
+    if (size > avail) {
+        size = avail;
         if (*loop_start >= size) {
             *loop_start = 0;
             *loop_length = 0;
         } else if (*loop_length > size - *loop_start) {
-            *loop_length = size - *loop_start;
+            *loop_length = (uint32_t)(size - *loop_start);
         }
     }
     *instrument = dl_instrument_of_record(player, record);
     *data = dli_sample(image, start);
-    *length = size;
+    *length = (uint32_t)size;
     return true;
 }
