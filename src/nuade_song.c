@@ -358,16 +358,21 @@ bool nuade_start(NuadeSong* song, uint32_t subsong, uint32_t sample_rate) {
         song->frames_until_tick = 0;
     }
     song->ticks_run = 0;
-    song->ended = false;
-    song->subsong = subsong;
-    song->sample_rate = sample_rate;
     song->position = 0;
     song->loops = 0;
     nuade_viz_reset(song->viz);
     if (song->trace != nullptr) {
         nuade_trace_reset(song->trace, sample_rate);
     }
-    return song->player->start(song->user_data, subsong, sample_rate, song->voices);
+    if (!song->player->start(song->user_data, subsong, sample_rate, song->voices)) {
+        song->sample_rate = 0;
+        song->ended = true;
+        return false;
+    }
+    song->subsong = subsong;
+    song->sample_rate = sample_rate;
+    song->ended = false;
+    return true;
 }
 
 // A tick that returns no frames to mix is fine (several steps at one instant), but a player that never advances time
@@ -423,7 +428,8 @@ static NuadeRenderResult render_ticked(NuadeSong* song, float* stereo, float* co
             }
             if (tick.flags & NuadeTick_Looped) {
                 result.flags |= NuadeRenderFlags_Looped;
-                if (++song->loops == song->repeat_count) {
+                song->loops++;
+                if (song->repeat_count != 0 && song->loops >= song->repeat_count) {
                     song->ended = true;
                     result.flags |= NuadeRenderFlags_Ended;
                     break;
@@ -476,11 +482,18 @@ static NuadeRenderResult render_raw_sliced(NuadeSong* song, float* stereo, float
             = song->player->render_raw(song->user_data, stereo + (size_t)total.frames * 2, slice_voices, count);
         total.frames += slice.frames;
         total.flags |= slice.flags;
-        if ((slice.flags & NuadeRenderFlags_Looped) && ++song->loops == song->repeat_count) {
-            song->ended = true;
-            total.flags |= NuadeRenderFlags_Ended;
+        if (slice.flags & NuadeRenderFlags_Looped) {
+            song->loops++;
+            if (song->repeat_count != 0 && song->loops >= song->repeat_count) {
+                song->ended = true;
+                total.flags |= NuadeRenderFlags_Ended;
+            }
         }
-        if ((slice.flags & NuadeRenderFlags_Ended) || slice.frames < count) {
+        if (slice.flags & NuadeRenderFlags_Ended) {
+            song->ended = true;
+            break;
+        }
+        if (slice.frames < count) {
             break;
         }
     }
@@ -526,7 +539,7 @@ static void apply_separation(float* stereo, u32 frames, f32 separation) {
 }
 
 NuadeRenderResult nuade_render(NuadeSong* song, float* stereo, float* const* voices, uint32_t frames) {
-    if (song == nullptr || stereo == nullptr || song->ended) {
+    if (song == nullptr || stereo == nullptr || song->ended || song->sample_rate == 0) {
         return (NuadeRenderResult) { .frames = 0, .flags = NuadeRenderFlags_Ended };
     }
     float* const* metered = voices;
@@ -964,7 +977,7 @@ uint32_t nuade_sample_count(NuadeSong* song) {
 }
 
 bool nuade_sample_get(NuadeSong* song, uint32_t n, NuadeExportSample* out) {
-    if (!nuade_samples_supported(song) || n >= song->player->sample_count(song->user_data)) {
+    if (out == nullptr || !nuade_samples_supported(song) || n >= song->player->sample_count(song->user_data)) {
         return false;
     }
     *out = (NuadeExportSample) { 0 };

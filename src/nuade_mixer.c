@@ -2,6 +2,7 @@
 
 #include "nuade_mixer.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -145,8 +146,12 @@ bool nuade_mixer_has_instrument_mutes(const NuadeVoices* mixer) {
 }
 
 void nuade_mixer_clear_mutes(NuadeVoices* mixer) {
-    memset(mixer->track_muted, 0, mixer->track_count);
-    memset(mixer->instrument_muted, 0, mixer->instrument_cap);
+    if (mixer->track_muted != nullptr && mixer->track_count > 0) {
+        memset(mixer->track_muted, 0, mixer->track_count);
+    }
+    if (mixer->instrument_muted != nullptr && mixer->instrument_cap > 0) {
+        memset(mixer->instrument_muted, 0, mixer->instrument_cap);
+    }
     mixer->instrument_mute_count = 0;
 }
 
@@ -217,7 +222,11 @@ void nuade_voice_play(NuadeVoices* mixer, uint32_t voice, const NuadeSample* sam
         return;
     }
     start_sample(v, sample, start_frame);
-    emit(mixer, voice, NuadeVoiceEvent_Play, (f64)start_frame, sample);
+    if (v->playing) {
+        emit(mixer, voice, NuadeVoiceEvent_Play, (f64)start_frame, &v->current);
+    } else {
+        emit(mixer, voice, NuadeVoiceEvent_Stop, 0.0, nullptr);
+    }
 }
 
 void nuade_voice_queue(NuadeVoices* mixer, uint32_t voice, const NuadeSample* sample) {
@@ -230,10 +239,13 @@ void nuade_voice_queue(NuadeVoices* mixer, uint32_t voice, const NuadeSample* sa
         v->has_queued = true;
         v->queued_started = true;
         v->queued_owner = -1;
+        emit(mixer, voice, NuadeVoiceEvent_Queue, 0.0, &v->queued);
     } else {
         start_sample(v, sample, 0);
+        if (v->playing) {
+            emit(mixer, voice, NuadeVoiceEvent_Queue, 0.0, &v->current);
+        }
     }
-    emit(mixer, voice, NuadeVoiceEvent_Queue, 0.0, sample);
 }
 
 void nuade_voice_stop(NuadeVoices* mixer, uint32_t voice) {
@@ -251,9 +263,9 @@ void nuade_voice_set_pitch(NuadeVoices* mixer, uint32_t voice, double hz) {
     if (v == nullptr) {
         return;
     }
-    v->pitch_hz = hz > 0.0 ? hz : 0.0;
+    v->pitch_hz = (isfinite(hz) && hz > 0.0) ? hz : 0.0;
     v->step = mixer->sample_rate ? v->pitch_hz / (f64)mixer->sample_rate : 0.0;
-    emit(mixer, voice, NuadeVoiceEvent_Pitch, hz, nullptr);
+    emit(mixer, voice, NuadeVoiceEvent_Pitch, v->pitch_hz, nullptr);
 }
 
 void nuade_voice_set_volume(NuadeVoices* mixer, uint32_t voice, float volume) {
@@ -329,10 +341,18 @@ static bool settle(NuadeVoices* mixer, u32 index, NuadeVoice* v) {
             v->position -= (f64)end;
             v->wraps++;
             note_event(mixer, v);
+            if (v->current.data == nullptr) {
+                v->playing = false;
+                emit(mixer, index, NuadeVoiceEvent_End, 0.0, nullptr);
+                return false;
+            }
             emit(mixer, index, NuadeVoiceEvent_Switch, 0.0, &v->current);
         } else if (v->current.loop_length != 0) {
-            while (v->position >= (f64)end) {
-                v->position -= (f64)v->current.loop_length;
+            const f64 loop_start = (f64)v->current.loop_start;
+            const f64 loop_len = (f64)v->current.loop_length;
+            v->position = loop_start + fmod(v->position - loop_start, loop_len);
+            if (v->position >= (f64)end) {
+                v->position = loop_start;
             }
             v->wraps++;
             note_event(mixer, v);
