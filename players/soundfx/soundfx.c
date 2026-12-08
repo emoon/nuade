@@ -793,10 +793,21 @@ SfxVoiceState sfx_voice_state(const SfxModule* module, int channel) {
 }
 
 static uint32_t pattern_word(const SfxModule* module, uint32_t position, uint32_t channel, uint32_t row) {
-    return module->patterns[module->orders[position]][row * 4 + channel];
+    if (module == nullptr || module->patterns == nullptr || position >= module->song_length || channel >= SFX_CHANNELS
+        || row >= SFX_PATTERN_ROWS) {
+        return 0;
+    }
+    const uint8_t pat = module->orders[position];
+    if (pat >= module->max_pattern) {
+        return 0;
+    }
+    return module->patterns[pat][row * 4 + channel];
 }
 
 SfxCell sfx_pattern_cell(const SfxModule* module, int position, int channel, int row) {
+    if (position < 0 || channel < 0 || row < 0) {
+        return (SfxCell) { 0 };
+    }
     const uint32_t word = pattern_word(module, (uint32_t)position, (uint32_t)channel, (uint32_t)row);
     const uint16_t high = (uint16_t)(word >> 16);
     SfxCell cell = { .period = (uint16_t)(high & 0xefff),

@@ -2062,8 +2062,8 @@ SaCell sa_pattern_cell(const SaModule* module, int position, int channel, int ro
     if (position < 0 || position >= module->num_positions || channel < 0 || channel >= SA_VOICES || row < 0) {
         return (SaCell) { 0 };
     }
-    const int index = module->positions[position][channel].start_track_row + row;
-    if (index >= module->num_track_lines) {
+    const uint64_t index = (uint64_t)module->positions[position][channel].start_track_row + (uint64_t)row;
+    if (index >= (uint64_t)module->num_track_lines) {
         return (SaCell) { 0 };
     }
     const SaTrackLine* line = &module->track_lines[index];

@@ -93,15 +93,16 @@ static NuadeTrackerInfoResult soundfx_tracker_info(void* user_data, const NuadeP
     if (at->order >= sfx_position_count(module)) {
         return (NuadeTrackerInfoResult) { 0 };
     }
+    const uint32_t rows
+        = (at->rows != 0 && at->rows <= SFX_PATTERN_ROWS) ? at->rows : sfx_pattern_rows(module, (int)at->order);
     return (NuadeTrackerInfoResult) { .valid = true,
-                                      .info
-                                      = { .channels = SFX_CHANNELS,
-                                          .rows = at->rows != 0 ? at->rows : sfx_pattern_rows(module, (int)at->order),
-                                          .column_count = 4,
-                                          .columns = { { "note", NuadeColumn_Note, 3 },
-                                                       { "inst", NuadeColumn_Hex, 2 },
-                                                       { "fx", NuadeColumn_Hex, 1 },
-                                                       { "arg", NuadeColumn_Hex, 2 } } } };
+                                      .info = { .channels = SFX_CHANNELS,
+                                                .rows = rows,
+                                                .column_count = 4,
+                                                .columns = { { "note", NuadeColumn_Note, 3 },
+                                                             { "inst", NuadeColumn_Hex, 2 },
+                                                             { "fx", NuadeColumn_Hex, 1 },
+                                                             { "arg", NuadeColumn_Hex, 2 } } } };
 }
 
 static NuadePatternCell soundfx_cell(const void* ctx, uint32_t order, uint32_t channel, uint32_t row) {
@@ -131,7 +132,8 @@ static uint32_t soundfx_tracker_cells(void* user_data, const NuadePosition* at, 
     if (at->order >= sfx_position_count(module)) {
         return 0;
     }
-    const uint32_t rows = at->rows != 0 ? at->rows : sfx_pattern_rows(module, (int)at->order);
+    const uint32_t rows
+        = (at->rows != 0 && at->rows <= SFX_PATTERN_ROWS) ? at->rows : sfx_pattern_rows(module, (int)at->order);
     return nuade_tracker_fill(at, SFX_CHANNELS, rows, channel, row_lo, row_hi, out, cap, soundfx_cell, user_data);
 }
 

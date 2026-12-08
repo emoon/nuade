@@ -95,7 +95,8 @@ static uint32_t sonicarranger_voice_info(void* user_data, NuadeVoiceInfo* out, u
 
 // The rows of the pattern a position asks for: the count it carries, else the subsong's; none outside the song.
 static uint32_t sonicarranger_rows(const SaModule* module, const NuadePosition* at) {
-    if ((int)at->order >= sa_get_num_positions(module)) {
+    const int count = sa_get_num_positions(module);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return at->rows != 0 ? at->rows : (uint32_t)sa_track_rows(module);

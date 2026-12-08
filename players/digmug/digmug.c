@@ -1657,13 +1657,26 @@ DmVoiceState dm_voice_state(const DmModule* module, int channel) {
 
 DmPatternCell dm_pattern_cell(const DmModule* module, int position, int channel, int row) {
     DmPatternCell cell = { 0 };
-    if (module->current_sub_song == nullptr || position < 0 || position >= module->song_length)
+    if (module->current_sub_song == nullptr || module->tracks == nullptr || position < 0
+        || position >= module->song_length || channel < 0 || channel >= dm_channel_count(module) || row < 0
+        || row >= 64) {
         return cell;
+    }
     const DmSequence* sequence;
-    if (module->module_type == DM_TYPE_DIGITAL_MUGICIAN || channel < 3)
+    if (module->module_type == DM_TYPE_DIGITAL_MUGICIAN || channel < 3) {
+        if (module->current_sequence == nullptr || position >= (int)module->current_sequence_len) {
+            return cell;
+        }
         sequence = &module->current_sequence[channel * module->current_sequence_len + position];
-    else
+    } else {
+        if (module->current_sequence2 == nullptr || position >= (int)module->current_sequence2_len) {
+            return cell;
+        }
         sequence = &module->current_sequence2[(channel - 3) * module->current_sequence2_len + position];
+    }
+    if (sequence->track_number >= module->number_of_tracks) {
+        return cell;
+    }
     const DmTrackRow* r = &module->tracks[sequence->track_number].rows[row];
     return (DmPatternCell) {
         .note = r->note, .instrument = r->instrument, .effect = r->effect, .effect_arg = r->effect_param

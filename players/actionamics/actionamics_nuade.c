@@ -99,7 +99,8 @@ static uint32_t actionamics_voice_info(void* user_data, NuadeVoiceInfo* out, uin
 
 // The rows of the pattern a position asks for: the count it carries, else the initial one; none outside the song.
 static uint32_t actionamics_rows(const ActModule* module, const NuadePosition* at) {
-    if ((int)at->order >= act_position_count(module)) {
+    const int count = act_position_count(module);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return at->rows != 0 ? at->rows : ACTIONAMICS_ROWS;

@@ -1783,7 +1783,10 @@ ActCell act_pattern_cell(const ActModule* module, int position, int channel, int
             delay--;
             continue;
         }
-#define ACT_NEXT() (pos < size ? data[pos++] : (pos++, (uint8_t)0xff))
+        if (pos >= size) {
+            return (ActCell) { 0 };
+        }
+#define ACT_NEXT() (pos < size ? data[pos++] : (uint8_t)0xff)
         uint8_t b = ACT_NEXT();
         if ((b & 0x80) != 0) {
             delay = (uint8_t)~b;
