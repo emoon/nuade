@@ -80,6 +80,8 @@ bool dz_probe(const uint8_t* data, size_t size) {
     return dz_locate(&m, &layout);
 }
 
+static int compute_instrument_count(const DzModule* m, const DzLayout* layout);
+
 DzPlayer* dz_create(const uint8_t* data, size_t size) {
     if (data == nullptr || size < 16 || size > 0x7fffffffu) {
         return nullptr;
@@ -98,6 +100,7 @@ DzPlayer* dz_create(const uint8_t* data, size_t size) {
         dz_destroy(p);
         return nullptr;
     }
+    p->instrument_count = compute_instrument_count(&p->module, &p->layout);
     return p;
 }
 
@@ -266,27 +269,46 @@ DzVoiceState dz_voice_state(const DzPlayer* player, int voice) {
 
 // The highest instrument a row of a pattern that a list step names plays, + 1. A song's patterns have the row count
 // of its first pattern.
-static int song_instrument_count(const DzModule* m, const DzLayout* layout, const DzSong* song) {
+static int song_instrument_count(const DzModule* m, const DzSong* song) {
     uint32_t rows = 0;
-    while (rows < MAX_SCAN_ROWS && read_row(m, layout, song->pattern_base + rows * ROW_BYTES).instrument != END_MARK) {
+    while (rows < MAX_SCAN_ROWS) {
+        const uint64_t row_off = (uint64_t)song->pattern_base + (uint64_t)rows * ROW_BYTES;
+        if (row_off >= m->size || dzm_u8(m, (uint32_t)row_off) == END_MARK) {
+            break;
+        }
         rows++;
     }
     int count = 0;
+    bool seen_pattern[256] = { false };
     // a two voice song starts from its start list and continues with the loop list; a four voice song has the latter
     const uint32_t lists[2] = { song->voices == 2 ? song->start_list : song->loop_list, song->loop_list };
-    for (int l = 0; l < 2; l++) {
-        uint32_t pos = lists[l];
-        for (uint32_t step = 0; step < MAX_SCAN_STEPS; step++, pos += (uint32_t)song->voices * STEP_BYTES) {
-            if (read_step_entry(m, pos).pattern == END_MARK) {
+    const int list_count = lists[0] == lists[1] ? 1 : 2;
+    const uint32_t step_stride = (uint32_t)song->voices * STEP_BYTES;
+    for (int l = 0; l < list_count; l++) {
+        uint64_t pos = lists[l];
+        for (uint32_t step = 0; step < MAX_SCAN_STEPS && pos < m->size; step++, pos += step_stride) {
+            if (read_step_entry(m, (uint32_t)pos).pattern == END_MARK) {
                 break;
             }
             for (int v = 0; v < song->voices; v++) {
-                const uint32_t pattern
-                    = song->pattern_base
-                      + (uint32_t)read_step_entry(m, pos + (uint32_t)v * STEP_BYTES).pattern * song->record_size;
+                const uint8_t pat = read_step_entry(m, (uint32_t)(pos + (uint64_t)v * STEP_BYTES)).pattern;
+                if (seen_pattern[pat]) {
+                    continue;
+                }
+                seen_pattern[pat] = true;
+                const uint64_t pattern = (uint64_t)song->pattern_base + (uint64_t)pat * song->record_size;
                 for (uint32_t row = 0; row < rows; row++) {
-                    const int instrument = read_row(m, layout, pattern + row * ROW_BYTES).instrument;
-                    count = instrument + 1 > count ? instrument + 1 : count;
+                    const uint64_t row_off = pattern + (uint64_t)row * ROW_BYTES;
+                    if (row_off >= m->size) {
+                        if (count < 1) {
+                            count = 1;
+                        }
+                        break;
+                    }
+                    const int instrument = dzm_u8(m, (uint32_t)row_off);
+                    if (instrument + 1 > count) {
+                        count = instrument + 1;
+                    }
                 }
             }
         }
@@ -294,13 +316,19 @@ static int song_instrument_count(const DzModule* m, const DzLayout* layout, cons
     return count;
 }
 
-int dz_instrument_count(const DzPlayer* player) {
+static int compute_instrument_count(const DzModule* m, const DzLayout* layout) {
     int count = 0;
-    for (int i = 0; i < player->layout.song_count; i++) {
-        const int song_count = song_instrument_count(&player->module, &player->layout, &player->layout.songs[i]);
-        count = song_count > count ? song_count : count;
+    for (int i = 0; i < layout->song_count; i++) {
+        const int song_count = song_instrument_count(m, &layout->songs[i]);
+        if (song_count > count) {
+            count = song_count;
+        }
     }
     return count;
+}
+
+int dz_instrument_count(const DzPlayer* player) {
+    return player->instrument_count;
 }
 
 bool dz_instrument_pcm(const DzPlayer* player, int inst, const int8_t** data, uint32_t* length) {

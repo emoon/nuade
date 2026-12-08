@@ -96,6 +96,7 @@ typedef struct DzLayout {
 struct DzPlayer {
     DzModule module; // the replayer only reads it
     DzLayout layout;
+    int instrument_count; // cached highest instrument index + 1 across all subsongs
 
     DzSong song;
     DzVoice voices[DZ_VOICES];
