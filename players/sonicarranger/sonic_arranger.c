@@ -1015,8 +1015,12 @@ static void play_sample_instrument(SaModule* m, SaVoiceInfo* voice, SaChannel* c
         if (play_length > data_len)
             play_length = data_len;
 
-        if ((loop_start + loop_length) > play_length)
+        if (loop_start >= play_length) {
+            loop_start = 0;
+            loop_length = 0;
+        } else if (loop_length > play_length - loop_start) {
             loop_length = play_length - loop_start;
+        }
 
         if (play_length > 0) {
             channel_play_sample(channel, data, play_length);
@@ -2207,8 +2211,12 @@ bool sa_instrument_pcm(const SaModule* module, int inst, const int8_t** data, ui
         play_length = module->sample_lengths[in->waveform_number];
     if (play_length == 0)
         return false;
-    if (start + loop > play_length)
-        loop = play_length > start ? play_length - start : 0;
+    if (loop == 0 || start >= play_length) {
+        start = 0;
+        loop = 0;
+    } else if (loop > play_length - start) {
+        loop = play_length - start;
+    }
     *data = module->sample_data[in->waveform_number];
     *length = play_length;
     *loop_start = start;

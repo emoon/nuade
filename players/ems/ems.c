@@ -417,7 +417,15 @@ bool ems_instrument_pcm(const EmsPlayer* player, int inst, const int8_t** data, 
     *data = ins->sample;
     *bytes = (uint32_t)ins->length * 2;
     // a loop of one word is the "no loop" the replayer writes
-    *loop_start = ins->loop_length > 1 ? (uint32_t)ins->loop_start * 2 : 0;
-    *loop_bytes = ins->loop_length > 1 ? (uint32_t)ins->loop_length * 2 : 0;
+    uint32_t ls = ins->loop_length > 1 ? (uint32_t)ins->loop_start * 2 : 0;
+    uint32_t ll = ins->loop_length > 1 ? (uint32_t)ins->loop_length * 2 : 0;
+    if (ll == 0 || ls >= *bytes) {
+        ls = 0;
+        ll = 0;
+    } else if (ll > *bytes - ls) {
+        ll = *bytes - ls;
+    }
+    *loop_start = ls;
+    *loop_bytes = ll;
     return true;
 }
