@@ -886,6 +886,7 @@ static void initialize_sound(VsModule* m, int subsong) {
         paula_set_address(c, m->empty_sample, sizeof(m->empty_sample), 0);
     }
 
+    m->all_voices_taken = 0;
     m->loop_count = 0;
 }
 
@@ -1462,8 +1463,7 @@ static void cmd_set_transpose(VsVoiceInfo* v, uint8_t* track) {
 static void cmd_goto(VsModule* m, VsVoiceInfo* v, uint8_t* track) {
     v->track_position = (track[v->track_position] << 8) | track[v->track_position + 1];
 
-    m->all_voices_taken <<= 1;
-    m->all_voices_taken |= 1;
+    m->all_voices_taken |= (uint16_t)(1u << v->channel_number);
 }
 
 static void cmd_set_reset_flags(VsVoiceInfo* v, uint8_t* track) {
@@ -1615,13 +1615,13 @@ static void process_voice(VsModule* m, VsVoiceInfo* v, VsPaulaChannel* c) {
 // Player: play tick
 
 static void play_tick(VsModule* m) {
-    m->all_voices_taken = 0;
-
     for (int i = 0; i < 4; i++)
         process_voice(m, &m->voices[i], &m->channels[i]);
 
-    if (m->all_voices_taken == 15)
+    if (m->all_voices_taken == 0x0f) {
         m->loop_count++;
+        m->all_voices_taken = 0;
+    }
 }
 
 // Voices

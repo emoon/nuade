@@ -1087,7 +1087,7 @@ static void ma_do_voice(MaPlayer* player, MaVoiceInfo* voice) {
 
 static void ma_voice_wrapped(MaPlayer* player, const MaVoiceInfo* voice) {
     player->wrapped_mask |= (uint8_t)(1u << voice->channel_number);
-    if (player->wrapped_mask == 0x0f) {
+    if ((player->wrapped_mask | player->inactive_mask) == 0x0f) {
         player->wrapped_mask = 0;
         player->loop_count++;
     }
@@ -1106,6 +1106,16 @@ static bool ma_get_next_row_in_track(MaPlayer* player, MaVoiceInfo* voice) {
 
     const MaPositionInfo* position_info = &voice->position_list[voice->current_position];
     if (position_info->track_number == 0xfe) {
+        const uint8_t bit = (uint8_t)(1u << voice->channel_number);
+        if ((player->inactive_mask & bit) == 0) {
+            player->inactive_mask |= bit;
+            if (player->inactive_mask == 0x0f) {
+                player->ended = true;
+            } else if ((player->wrapped_mask | player->inactive_mask) == 0x0f) {
+                player->wrapped_mask = 0;
+                player->loop_count++;
+            }
+        }
         return true;
     }
 
@@ -1303,9 +1313,7 @@ static void ma_player_init_state(MaPlayer* player, int subsong) {
     player->ended = false;
     player->loop_count = 0;
     player->wrapped_mask = 0;
-    for (int i = 0; i < MA_VOICES; i++) {
-        player->channel_end[i] = false;
-    }
+    player->inactive_mask = 0;
 
     player->playing_info = (MaGlobalPlayingInfo) {
         .master_volume = 64,
@@ -1330,7 +1338,7 @@ static void ma_player_init_state(MaPlayer* player, int subsong) {
         voice->current_instrument = (player->module->instrument_count > 0) ? &player->module->instruments[0] : nullptr;
         voice->transpose = (pos_len > 0) ? pos_list[0].transpose : 0;
         if (pos_len == 0) {
-            player->wrapped_mask |= (uint8_t)(1u << i);
+            player->inactive_mask |= (uint8_t)(1u << i);
         }
     }
 }

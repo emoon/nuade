@@ -83,7 +83,6 @@ bool mxe_start(MxePlayer* player, uint32_t subsong, NuadeVoices* voices) {
     memset(player->voices, 0, sizeof(player->voices));
     uint32_t assigned = 0;
     for (uint32_t i = 0; i < MXE_VOICES; i++) {
-        player->song_end_initial[i] = record.voice_used[i];
         if (!record.voice_used[i]) {
             continue;
         }
@@ -95,7 +94,8 @@ bool mxe_start(MxePlayer* player, uint32_t subsong, NuadeVoices* voices) {
         MxeVoice* voice = &player->voices[hw];
         voice->shown_instrument = -1;
         voice->active = hw >= MXE_VOICES - assigned && hw < assigned;
-        voice->song_end_pending = player->song_end_initial[hw];
+        player->song_end_initial[hw] = voice->active;
+        voice->song_end_pending = voice->active;
         nuade_voice_stop(voices, hw);
     }
     return true;

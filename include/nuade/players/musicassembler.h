@@ -143,11 +143,11 @@ typedef struct MaPlayer {
 
     int current_subsong;
     bool ended; // set during a tick when the song data ran out or is malformed
-    bool channel_end[4];
 
-    // The song loops when every voice has wrapped to the start of its position list since the last loop.
+    // The song loops when every active voice has wrapped to the start of its position list since the last loop.
     uint32_t loop_count;
     uint8_t wrapped_mask;
+    uint8_t inactive_mask;
 
     MaGlobalPlayingInfo playing_info;
     MaVoiceInfo voices[4];

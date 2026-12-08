@@ -811,10 +811,6 @@ static void sf_next_note(SfModule* m, SfVoiceInfo* v, SfChannel* ch, SfInstrumen
                     sf_ch_mute(ch);
                     v->voice_enabled = false;
                     m->ended_channels |= (1 << v->channel_number);
-
-                    if (!m->fade_out_flag)
-                        m->has_ended = true;
-
                     opcode = 0;
                     break;
 
@@ -986,8 +982,19 @@ static void sf_play_tick(SfModule* m) {
     }
 
     if (m->ended_channels == 0xF && !m->has_ended) {
-        m->loop_count++;
-        m->ended_channels = 0;
+        bool any_enabled = false;
+        for (int i = 0; i < 4; i++) {
+            if (m->voices[i].voice_enabled) {
+                any_enabled = true;
+                break;
+            }
+        }
+        if (any_enabled) {
+            m->loop_count++;
+            m->ended_channels = 0;
+        } else if (!m->fade_out_flag) {
+            m->has_ended = true;
+        }
     }
 }
 

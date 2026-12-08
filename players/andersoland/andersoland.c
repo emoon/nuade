@@ -358,7 +358,7 @@ static void voice_ended(AoSong* s, AoVoice* v) {
     }
     bool any_enabled = false;
     for (int i = 0; i < AO_VOICES; i++) {
-        s->voices[i].end_pending = true;
+        s->voices[i].end_pending = s->voices[i].enabled;
         any_enabled |= s->voices[i].enabled;
     }
     s->looped = any_enabled;
@@ -693,7 +693,7 @@ bool ao_start(AoPlayer* player, int subsong, NuadeVoices* voices) {
         AoVoice* v = &s->voices[i];
         v->enabled = (params.enabled_voices >> i & 1) != 0;
         v->dma = (params.dma_voices >> i & 1) != 0;
-        v->end_pending = true;
+        v->end_pending = v->enabled;
         v->track = m->track_lists + module_u32(m, m->track_lists + (uint32_t)i * BYTES_PER_LONG);
         v->track_loop = params.loop_point[i];
         v->note = -1;

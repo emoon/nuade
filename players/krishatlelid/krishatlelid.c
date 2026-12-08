@@ -292,7 +292,7 @@ static void stop_song(KhPlayer* player) {
 static void track_started_over(KhPlayer* player, KhVoice* voice) {
     voice->started_over = true;
     for (uint32_t i = 0; i < KH_VOICES; i++) {
-        if (!player->voices[i].started_over) {
+        if (player->voices[i].active && !player->voices[i].started_over) {
             return;
         }
     }
