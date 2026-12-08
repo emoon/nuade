@@ -770,6 +770,7 @@ static bool decode_ss_pcm8(const uint8_t* data, uint32_t size, int8_t** out_pcm,
                     for (uint32_t i = 0; i < len; i++) {
                         pcm[i] = (int8_t)data[data_pos + i];
                     }
+                    free(*out_pcm);
                     *out_pcm = pcm;
                     *out_pcm_len = len;
                     has_body = true;

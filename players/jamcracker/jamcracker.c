@@ -240,7 +240,7 @@ const char* jc_instrument_name(const JcPlayer* player, int instrument) {
 // Point the row cursor at the first row of the pattern the song position names.
 static void enter_pattern(JcPlayer* p) {
     const JcPattern* pattern = &p->module.patterns[p->module.songtable[p->songpos]];
-    p->notecnt = (uint8_t)pattern->rows;
+    p->notecnt = pattern->rows;
     p->address = pattern->rows_data;
 }
 
@@ -269,7 +269,7 @@ bool jc_start(JcPlayer* player, NuadeVoices* voices) {
     enter_pattern(player);
     player->shown_songpos = 0;
     player->shown_row = 0;
-    player->shown_rows = (uint16_t)player->notecnt;
+    player->shown_rows = player->notecnt;
     player->wait = DEFAULT_WAIT;
     player->waitcnt = 1;
     for (int i = 0; i < JC_VOICES; i++) {

@@ -59,8 +59,11 @@ static uint32_t hippelhip_voice_info(void* user_data, NuadeVoiceInfo* out, uint3
 
 // The voices run their own patterns but step together: one grid row is one sequencer step.
 static uint32_t hippelhip_grid_ticks(void* user_data, uint32_t subsong) {
-    (void)subsong;
-    return (uint32_t)hh_speed((const HhPlayer*)user_data);
+    const HhPlayer* player = (const HhPlayer*)user_data;
+    if (subsong >= (uint32_t)hh_subsong_count(player)) {
+        return 0;
+    }
+    return (uint32_t)hh_subsong_speed(player, (int)subsong);
 }
 
 static uint32_t hippelhip_sample_count(void* user_data) {

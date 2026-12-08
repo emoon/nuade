@@ -106,7 +106,7 @@ struct JcPlayer {
     JcModule module;
     uint8_t wait;
     uint8_t waitcnt;
-    uint8_t notecnt;
+    uint16_t notecnt;
     const uint8_t* address; // next row to play
     uint16_t songpos;
     // The row decoded by the last row tick: the pattern's song position, the row in it and the pattern's rows.

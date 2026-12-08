@@ -449,7 +449,7 @@ static uint64_t until_block_start(const ThmChannel* c, uint32_t voice, const Nua
                                   uint32_t sample_rate) {
     const uint64_t none = UINT64_MAX / 2;
     NuadeVoiceState state;
-    if (!c->irq_enabled || !c->paula.dma) {
+    if (!c->irq_enabled || !c->paula.dma || sample_rate == 0) {
         return none;
     }
     nuade_voice_get_state(voices, voice, &state);

@@ -774,7 +774,7 @@ bool sfx_instrument_pcm(const SfxModule* module, int inst, const int8_t** data, 
 }
 
 int sfx_get_num_patterns(const SfxModule* module) {
-    return module ? (int)(module->max_pattern + 1) : 0;
+    return module ? (int)module->max_pattern : 0;
 }
 
 SfxPosition sfx_position(const SfxModule* module) {

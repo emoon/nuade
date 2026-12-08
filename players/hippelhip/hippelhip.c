@@ -508,6 +508,15 @@ int hh_speed(const HhPlayer* player) {
     return player->song.reload;
 }
 
+int hh_subsong_speed(const HhPlayer* player, int subsong) {
+    if (player == nullptr || subsong < 0 || subsong >= player->module.subsong_count) {
+        return 0;
+    }
+    const HhModule* m = &player->module;
+    const uint32_t entry = m->subsongs + (uint32_t)subsong * HH_SUBSONG_RECORD_SIZE;
+    return hhm_u16(m, entry + 4);
+}
+
 HhVoiceState hh_voice_state(const HhPlayer* player, int voice) {
     if (voice < 0 || voice >= HH_VOICES) {
         return (HhVoiceState) { .note = -1, .instrument = -1 };

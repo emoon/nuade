@@ -69,8 +69,11 @@ static uint32_t hippel7v_voice_info(void* user_data, NuadeVoiceInfo* out, uint32
 
 // The tracks run their own patterns on one speed: one grid row is one sequencer step.
 static uint32_t hippel7v_grid_ticks(void* user_data, uint32_t subsong) {
-    (void)subsong;
-    return (uint32_t)h7v_speed((const H7vPlayer*)user_data);
+    const H7vPlayer* player = (const H7vPlayer*)user_data;
+    if (subsong >= (uint32_t)h7v_subsong_count(player)) {
+        return 0;
+    }
+    return (uint32_t)h7v_subsong_speed(player, (int)subsong);
 }
 
 static uint32_t hippel7v_sample_count(void* user_data) {

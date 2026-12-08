@@ -211,6 +211,13 @@ int h7v_speed(const H7vPlayer* player) {
     return player->song.speed;
 }
 
+int h7v_subsong_speed(const H7vPlayer* player, int subsong) {
+    if (player == nullptr || subsong < 0 || subsong >= player->module.subsong_count) {
+        return 0;
+    }
+    return (int)h7v_subsong(&player->module, (uint32_t)subsong + 1).speed;
+}
+
 H7vTrackState h7v_track_state(const H7vPlayer* player, int track) {
     const H7vVoice* v = &player->song.voices[track];
     return (H7vTrackState) { .note = v->last_note, .instrument = v->last_instrument, .note_starts = v->note_starts };

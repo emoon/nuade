@@ -230,8 +230,9 @@ uint32_t hh_sample_count(const HhPlayer* player);
 bool hh_sample_pcm(const HhPlayer* player, uint32_t n, const int8_t** data, uint32_t* frames, uint32_t* loop_start,
                    uint32_t* loop_frames);
 
-// Ticks per sequencer step of the running subsong.
+// Ticks per sequencer step of the running subsong, or of a specific subsong (0-based; 0 when out of range).
 int hh_speed(const HhPlayer* player);
+int hh_subsong_speed(const HhPlayer* player, int subsong);
 
 HhVoiceState hh_voice_state(const HhPlayer* player, int voice);
 

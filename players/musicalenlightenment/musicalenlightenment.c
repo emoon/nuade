@@ -754,13 +754,13 @@ bool tme_instrument_pcm(const TmePlayer* p, uint32_t index, const int8_t** data,
     if (bytes == 0) {
         return false;
     }
-    const uint32_t start = ins->loop_start_words * 2;
+    const uint64_t start = (uint64_t)ins->loop_start_words * 2;
     const uint32_t repeat = (uint32_t)ins->loop_length_words * 2;
     const bool loops = ins->loop_length_words > 1 && start < bytes;
     *data = (const int8_t*)m->image + (ins->sample_offset & ~1u);
     *length = bytes;
-    *loop_start = loops ? start : 0;
-    *loop_length = loops ? (repeat < bytes - start ? repeat : bytes - start) : 0;
+    *loop_start = loops ? (uint32_t)start : 0;
+    *loop_length = loops ? (repeat < bytes - (uint32_t)start ? repeat : bytes - (uint32_t)start) : 0;
     return true;
 }
 

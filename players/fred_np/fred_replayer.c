@@ -1523,7 +1523,7 @@ static uint8_t* convert_fred_final(const uint8_t* mod, size_t mod_len, size_t* o
         uint8_t test_inst = mod[inst_pos + 39]; // 4 + 2 + 33 = 39
 
         // The table ends where the first sample starts; an instrument that ends exactly there still belongs to it.
-        if (inst_pos + 64 > (size_t)min_sample_offset)
+        if (min_sample_offset < 0 || inst_pos + 64 > (size_t)min_sample_offset)
             break;
 
         if (test_inst != 0xFF) {

@@ -620,6 +620,9 @@ static bool wt_samples_fit(const HipModule* m) {
 // The UADE player's checks of a module: its subsong range is the number of entries before the sample table, less one.
 
 static bool uade_module_valid(HipModule* m) {
+    if (m->samples < m->subsongs) {
+        return false;
+    }
     m->subsong_count = (int)((int16_t)((m->samples - m->subsongs) / SUBSONG_SIZE) - 1);
     return m->subsong_count >= 1 && m->sample_data <= m->size;
 }

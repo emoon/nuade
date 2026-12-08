@@ -193,8 +193,9 @@ uint32_t h7v_sample_count(const H7vPlayer* player);
 bool h7v_sample_pcm(const H7vPlayer* player, uint32_t n, const int8_t** data, uint32_t* frames, uint32_t* loop_start,
                     uint32_t* loop_frames);
 
-// Ticks per sequencer step of the running subsong.
+// Ticks per sequencer step of the running subsong, or of a specific subsong (0-based; 0 when out of range).
 int h7v_speed(const H7vPlayer* player);
+int h7v_subsong_speed(const H7vPlayer* player, int subsong);
 
 H7vTrackState h7v_track_state(const H7vPlayer* player, int track);
 

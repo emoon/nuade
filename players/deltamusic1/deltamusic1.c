@@ -690,6 +690,8 @@ static bool dm1_load(Dm1Module* m, const uint8_t* data, size_t size) {
     // Read the tracks
     for (int i = 0; i < 4; i++) {
         uint32_t length = track_lengths[i] / 2;
+        if (length > UINT16_MAX)
+            return false;
         m->tracks[i] = (Dm1Track*)calloc(length + 1, sizeof(Dm1Track));
         if (m->tracks[i] == nullptr)
             return false;
@@ -860,7 +862,7 @@ bool dm1_probe(const uint8_t* data, size_t size) {
     uint64_t total = DM1_HEADER_SIZE;
     for (int i = 0; i < DM1_CHANNELS; i++) {
         const uint32_t track_length = read_be32(data + 4 + i * 4);
-        if (track_length == 0 || (track_length & 1) != 0)
+        if (track_length == 0 || (track_length & 1) != 0 || track_length / 2 > UINT16_MAX)
             return false;
         total += track_length;
     }

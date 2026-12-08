@@ -582,16 +582,22 @@ static bool load_module(ScModule* m, const uint8_t* data, size_t size) {
     reader_skip(&reader, 2); // skip version field area
     m->module_data.speed = reader_read_b_uint16(&reader);
 
+    const uint64_t samples_offset = 64ull + tracks_len;
+    const uint64_t pos_offset = samples_offset + samples_len;
+    const uint64_t instr_offset = pos_offset + position_list_len;
+    if (samples_offset > size || pos_offset > size || instr_offset > size || instr_offset > UINT32_MAX)
+        return false;
+
     if (!load_tracks(&reader, &m->module_data))
         return false;
 
-    if (!load_position_list(&reader, &m->module_data, 64 + tracks_len + samples_len, position_list_len))
+    if (!load_position_list(&reader, &m->module_data, (uint32_t)pos_offset, position_list_len))
         return false;
 
-    if (!load_instruments(&reader, &m->module_data, 64 + tracks_len + samples_len + position_list_len, sample_cmds_len))
+    if (!load_instruments(&reader, &m->module_data, (uint32_t)instr_offset, sample_cmds_len))
         return false;
 
-    if (!load_samples(&reader, &m->module_data, 64 + tracks_len))
+    if (!load_samples(&reader, &m->module_data, (uint32_t)samples_offset))
         return false;
 
     return true;

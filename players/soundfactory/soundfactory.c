@@ -255,9 +255,8 @@ static uint32_t sf_min_u32(uint32_t a, uint32_t b) {
 }
 
 static void sf_mix(SfVoiceInfo* v, SfInstrument* instr) {
-    uint16_t slen = (uint16_t)(instr->sample_length * 2);
-    if (slen > SF_PHASING_SIZE)
-        slen = SF_PHASING_SIZE;
+    uint32_t slen32 = (uint32_t)instr->sample_length * 2u;
+    uint16_t slen = slen32 > SF_PHASING_SIZE ? SF_PHASING_SIZE : (uint16_t)slen32;
     int8_t* sdata = instr->sample_data;
     int8_t* pbuf = v->phasing_buffer;
 
@@ -287,9 +286,8 @@ static int16_t sf_average(int8_t* data, uint16_t slen, uint16_t offset, int16_t 
 }
 
 static void sf_filter(SfVoiceInfo* v, SfInstrument* instr) {
-    uint16_t slen = (uint16_t)(instr->sample_length * 2);
-    if (slen > SF_PHASING_SIZE)
-        slen = SF_PHASING_SIZE;
+    uint32_t slen32 = (uint32_t)instr->sample_length * 2u;
+    uint16_t slen = slen32 > SF_PHASING_SIZE ? SF_PHASING_SIZE : (uint16_t)slen32;
     int8_t* sdata = instr->sample_data;
     int8_t* pbuf = v->phasing_buffer;
 

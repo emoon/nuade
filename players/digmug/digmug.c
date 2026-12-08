@@ -429,7 +429,7 @@ static void initialize_sound(DmModule* m, int song_number) {
     int real_sub_song = m->sub_song_mapping[song_number];
     m->current_sub_song = &m->sub_songs[real_sub_song];
 
-    m->speed = m->current_sub_song->song_speed;
+    m->speed = m->current_sub_song->song_speed != 0 ? m->current_sub_song->song_speed : 1;
     m->current_speed
         = (uint16_t)(((m->current_sub_song->song_speed & 0x0f) << 4) | (m->current_sub_song->song_speed & 0x0f));
     m->new_pattern = true;
@@ -798,9 +798,12 @@ static void play_it(DmModule* m) {
     m->new_pattern = false;
     m->new_row = false;
 
-    m->speed--;
+    if (m->speed > 0)
+        m->speed--;
     if (m->speed == 0) {
         m->speed = (uint16_t)((m->current_speed) & 0x0f);
+        if (m->speed == 0)
+            m->speed = 1;
         change_speed(m, (uint16_t)(((m->current_speed & 0x0f) << 4) | ((m->current_speed & 0xf0) >> 4)));
 
         m->new_row = true;
@@ -1163,6 +1166,9 @@ static bool init_player(DmModule* m) {
         if (sub_song_playable(m, i))
             m->sub_song_mapping[idx++] = i;
     }
+
+    if (m->sub_song_count > 0)
+        m->current_sub_song = &m->sub_songs[m->sub_song_mapping[0]];
 
     return true;
 }
