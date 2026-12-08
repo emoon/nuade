@@ -103,7 +103,8 @@ static uint32_t zoundmonitor_voice_info(void* user_data, NuadeVoiceInfo* out, ui
 
 static NuadeTrackerInfoResult zoundmonitor_tracker_info(void* user_data, const NuadePosition* at) {
     const ZmPlayer* player = (const ZmPlayer*)user_data;
-    if ((int)at->order >= zm_order_count(player)) {
+    const int count = zm_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -139,7 +140,8 @@ static NuadePatternCell zoundmonitor_cell(const void* ctx, uint32_t order, uint3
 static uint32_t zoundmonitor_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                            int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const ZmPlayer* player = (const ZmPlayer*)user_data;
-    if ((int)at->order >= zm_order_count(player)) {
+    const int count = zm_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, ZM_VOICES, ZM_ROWS, channel, row_lo, row_hi, out, cap, zoundmonitor_cell, user_data);

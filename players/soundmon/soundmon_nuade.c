@@ -86,7 +86,8 @@ static uint32_t soundmon_voice_info(void* user_data, NuadeVoiceInfo* out, uint32
 }
 
 static NuadeTrackerInfoResult soundmon_tracker_info(void* user_data, const NuadePosition* at) {
-    if ((int)at->order >= sm_step_count((const SmModule*)user_data)) {
+    const int count = sm_step_count((const SmModule*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -117,6 +118,10 @@ static NuadePatternCell soundmon_cell(const void* ctx, uint32_t order, uint32_t 
 
 static uint32_t soundmon_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                        int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
+    const int count = sm_step_count((const SmModule*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
+        return 0;
+    }
     return nuade_tracker_fill(at, SOUNDMON_NUADE_VOICES, SM_ROWS, channel, row_lo, row_hi, out, cap, soundmon_cell,
                               user_data);
 }
@@ -134,12 +139,12 @@ static bool soundmon_sample_get(void* user_data, uint32_t n, NuadeExportSample* 
         return false;
     }
     *out = (NuadeExportSample) { .index = n,
-                           .name = sm_get_instrument_name(module, (int)n),
-                           .data = data,
-                           .frames = length,
-                           .bits = 8,
-                           .loop_start = loop_start,
-                           .loop_frames = loop_length };
+                                 .name = sm_get_instrument_name(module, (int)n),
+                                 .data = data,
+                                 .frames = length,
+                                 .bits = 8,
+                                 .loop_start = loop_start,
+                                 .loop_frames = loop_length };
     return true;
 }
 

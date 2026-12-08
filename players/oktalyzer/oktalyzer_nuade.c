@@ -122,7 +122,10 @@ static uint32_t oktalyzer_tracker_cells(void* user_data, const NuadePosition* at
                                         int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const OktModule* module = (const OktModule*)user_data;
     const int pattern = okt_order_pattern(module, (int)at->order);
-    const uint32_t rows = pattern < 0 ? 0 : (uint32_t)okt_get_pattern_rows(module, pattern);
+    if (pattern < 0) {
+        return 0;
+    }
+    const uint32_t rows = (uint32_t)okt_get_pattern_rows(module, pattern);
     return nuade_tracker_fill(at, (uint32_t)okt_channel_count(module), rows, channel, row_lo, row_hi, out, cap,
                               oktalyzer_cell, module);
 }

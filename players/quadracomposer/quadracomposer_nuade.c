@@ -146,8 +146,11 @@ static NuadePatternCell quadracomposer_cell(const void* ctx, uint32_t order, uin
 static uint32_t quadracomposer_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                              int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const QcModule* module = ((const QuadraComposerNuade*)user_data)->module;
-    return nuade_tracker_fill(at, QC_CHANNELS, quadracomposer_pattern_rows(module, at->order), channel, row_lo, row_hi,
-                              out, cap, quadracomposer_cell, module);
+    const uint32_t rows = quadracomposer_pattern_rows(module, at->order);
+    if (rows == 0) {
+        return 0;
+    }
+    return nuade_tracker_fill(at, QC_CHANNELS, rows, channel, row_lo, row_hi, out, cap, quadracomposer_cell, module);
 }
 
 static uint32_t quadracomposer_sample_count(void* user_data) {

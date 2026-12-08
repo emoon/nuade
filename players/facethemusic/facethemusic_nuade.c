@@ -98,7 +98,8 @@ static uint32_t facethemusic_voice_info(void* user_data, NuadeVoiceInfo* out, ui
 
 static NuadeTrackerInfoResult facethemusic_tracker_info(void* user_data, const NuadePosition* at) {
     const FtmModule* module = (const FtmModule*)user_data;
-    if ((int)at->order >= ftm_get_num_measures(module)) {
+    const int count = ftm_get_num_measures(module);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -136,6 +137,10 @@ static NuadePatternCell facethemusic_cell(const void* ctx, uint32_t order, uint3
 static uint32_t facethemusic_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                            int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const FtmModule* module = (const FtmModule*)user_data;
+    const int count = ftm_get_num_measures(module);
+    if (count <= 0 || at->order >= (uint32_t)count) {
+        return 0;
+    }
     return nuade_tracker_fill(at, (uint32_t)ftm_channel_count(module), (uint32_t)ftm_get_rows_per_measure(module),
                               channel, row_lo, row_hi, out, cap, facethemusic_cell, module);
 }

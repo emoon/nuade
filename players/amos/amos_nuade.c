@@ -81,7 +81,8 @@ static uint32_t amos_nuade_voice_info(void* user_data, NuadeVoiceInfo* out, uint
 }
 
 static NuadeTrackerInfoResult amos_nuade_tracker_info(void* user_data, const NuadePosition* at) {
-    if ((int)at->order >= amos_order_count((const AmosPlayer*)user_data)) {
+    const int count = amos_order_count((const AmosPlayer*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -112,7 +113,8 @@ static NuadePatternCell amos_nuade_cell(const void* ctx, uint32_t order, uint32_
 
 static uint32_t amos_nuade_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                          int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
-    if ((int)at->order >= amos_order_count((const AmosPlayer*)user_data)) {
+    const int count = amos_order_count((const AmosPlayer*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, AMOS_VOICES, AMOS_ROWS, channel, row_lo, row_hi, out, cap, amos_nuade_cell,

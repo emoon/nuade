@@ -84,7 +84,8 @@ static uint32_t syntracker_voice_info(void* user_data, NuadeVoiceInfo* out, uint
 
 static NuadeTrackerInfoResult syntracker_tracker_info(void* user_data, const NuadePosition* at) {
     const StkPlayer* player = (const StkPlayer*)user_data;
-    if ((int)at->order >= stk_order_count(player)) {
+    const int count = stk_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -118,7 +119,8 @@ static NuadePatternCell syntracker_cell(const void* ctx, uint32_t order, uint32_
 static uint32_t syntracker_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                          int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const StkPlayer* player = (const StkPlayer*)user_data;
-    if ((int)at->order >= stk_order_count(player)) {
+    const int count = stk_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, STK_VOICES, STK_ROWS, channel, row_lo, row_hi, out, cap, syntracker_cell, user_data);

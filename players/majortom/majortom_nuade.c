@@ -91,7 +91,8 @@ static uint32_t majortom_voice_info(void* user_data, NuadeVoiceInfo* out, uint32
 
 static NuadeTrackerInfoResult majortom_tracker_info(void* user_data, const NuadePosition* at) {
     const MtPlayer* player = (const MtPlayer*)user_data;
-    if ((int)at->order >= mt_order_count(player)) {
+    const int count = mt_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) {
@@ -123,7 +124,8 @@ static NuadePatternCell majortom_cell(const void* ctx, uint32_t order, uint32_t 
 static uint32_t majortom_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                        int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const MtPlayer* player = (const MtPlayer*)user_data;
-    if ((int)at->order >= mt_order_count(player)) {
+    const int count = mt_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, MT_VOICES, MT_ROWS, channel, row_lo, row_hi, out, cap, majortom_cell, user_data);

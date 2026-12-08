@@ -75,7 +75,8 @@ static uint32_t protracker4_voice_info(void* user_data, NuadeVoiceInfo* out, uin
 }
 
 static NuadeTrackerInfoResult protracker4_tracker_info(void* user_data, const NuadePosition* at) {
-    if ((int)at->order >= pt4_order_count((const Pt4Player*)user_data)) {
+    const int count = pt4_order_count((const Pt4Player*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -107,7 +108,8 @@ static NuadePatternCell protracker4_cell(const void* ctx, uint32_t order, uint32
 static uint32_t protracker4_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                           int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const Pt4Player* player = (const Pt4Player*)user_data;
-    if ((int)at->order >= pt4_order_count(player)) {
+    const int count = pt4_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, PT4_VOICES, PT4_ROWS, channel, row_lo, row_hi, out, cap, protracker4_cell, user_data);

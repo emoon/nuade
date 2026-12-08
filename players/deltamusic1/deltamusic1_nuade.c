@@ -75,7 +75,8 @@ static uint32_t deltamusic1_voice_info(void* user_data, NuadeVoiceInfo* out, uin
 }
 
 static NuadeTrackerInfoResult deltamusic1_tracker_info(void* user_data, const NuadePosition* at) {
-    if ((int)at->order >= dm1_order_count((const Dm1Module*)user_data)) {
+    const int count = dm1_order_count((const Dm1Module*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -102,6 +103,10 @@ static NuadePatternCell deltamusic1_cell(const void* ctx, uint32_t order, uint32
 
 static uint32_t deltamusic1_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                           int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
+    const int count = dm1_order_count((const Dm1Module*)user_data);
+    if (count <= 0 || at->order >= (uint32_t)count) {
+        return 0;
+    }
     return nuade_tracker_fill(at, DELTAMUSIC1_VOICES, DM1_BLOCK_LINES, channel, row_lo, row_hi, out, cap,
                               deltamusic1_cell, user_data);
 }

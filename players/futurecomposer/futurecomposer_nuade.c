@@ -97,6 +97,9 @@ static NuadePatternCell futurecomposer_cell(const void* ctx, uint32_t order, uin
 static uint32_t futurecomposer_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                              int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const uint32_t rows = (uint32_t)fc_pattern_rows((const FcModule*)user_data, (int)at->order);
+    if (rows == 0) {
+        return 0;
+    }
     return nuade_tracker_fill(at, FC_VOICES, rows, channel, row_lo, row_hi, out, cap, futurecomposer_cell, user_data);
 }
 

@@ -97,7 +97,8 @@ static int32_t sidmon1_note(const Sd1Player* player, int note) {
 
 static NuadeTrackerInfoResult sidmon1_tracker_info(void* user_data, const NuadePosition* at) {
     const Sd1Player* player = (const Sd1Player*)user_data;
-    if ((int)at->order >= sd1_order_count(player)) {
+    const int count = sd1_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return (NuadeTrackerInfoResult) { 0 };
     }
     return (NuadeTrackerInfoResult) { .valid = true,
@@ -128,7 +129,8 @@ static NuadePatternCell sidmon1_cell(const void* ctx, uint32_t order, uint32_t c
 static uint32_t sidmon1_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                       int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const Sd1Player* player = (const Sd1Player*)user_data;
-    if ((int)at->order >= sd1_order_count(player)) {
+    const int count = sd1_order_count(player);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return nuade_tracker_fill(at, SD1_VOICES, (uint32_t)sd1_position(player).rows, channel, row_lo, row_hi, out, cap,
