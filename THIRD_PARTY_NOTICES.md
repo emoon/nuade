@@ -60,6 +60,19 @@ SOFTWARE.
 The auto slide effect in `players/soundfx` (effect 9) comes from NostalgicPlayer, which says its implementation is
 based on [Flod](https://www.neoartcr.com/flod.htm) 4.1 by Christian Corti.
 
+## UADE
+
+Most players in nuade are C translations of the 68000 Amiga replay routines shipped by the
+[`dragnet` branch](https://gitlab.com/mvtiaine/uade/-/tree/dragnet) of mvtiaine's fork of
+[UADE](https://gitlab.com/uade-music-player/uade) (Unix Amiga Delitracker Emulator), which is based on UADE 3.05
+(released October 6, 2024) with post-3.05 additions including `FaceTheMusic`, `JochenHippelCOSO`, `NoiseTracker`, and
+`Octa-MED-Ss`, or of the replayer code inside the modules themselves. That fork is also used as the reference player
+for A/B testing (an exact commit hash is not recorded).
+
+Per UADE's `COPYING`, the UAE emulation code is licensed under the GNU GPL, the `amigasrc/score/` sound core is
+licensed under the GNU LGPL, and files under `players/` have their own licenses and copyright holders (most state no
+license). Nuade does not vendor or copy UADE's emulator source code.
+
 ## Eagleplayer data
 
 These files hold data copied unchanged from the eagleplayers that UADE ships. They are not covered by nuade's MIT
