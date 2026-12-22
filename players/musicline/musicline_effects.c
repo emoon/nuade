@@ -3,6 +3,55 @@
 
 #include "musicline_internal.h"
 
+// Strict-C11 helpers for the 68k 8-bit integer DSP path (player->hq_mode == false).
+// Waveform buffers remain f32* carrying exact k/128 values so buffers stay shared and hq_mode can toggle live.
+
+static inline i8 ml_to_i8(i32 bits) {
+    const i32 byte = bits & 0xff;
+    return (i8)((byte >= 128) ? (byte - 256) : byte);
+}
+
+static inline i16 ml_to_i16(u32 bits) {
+    bits &= 0xffffu;
+    return (i16)((bits >= 0x8000u) ? ((i32)bits - 0x10000) : (i32)bits);
+}
+
+static inline i8 ml_f32_to_i8(f32 value) {
+    return ml_to_i8((i32)floorf(value * 128.0f));
+}
+
+static inline f32 ml_i8_to_f32(i8 value) {
+    return (f32)value / 128.0f;
+}
+
+// Well-defined arithmetic right shift matching 68k `asr` (rounds toward -infinity).
+static inline i32 ml_asr_i32(i32 value, u32 shift) {
+    if (shift == 0 || value >= 0) {
+        return (shift == 0) ? value : (value >> shift);
+    }
+    const u32 mag = (u32)(-(i64)value);
+    const u32 q = (mag + ((1u << shift) - 1u)) >> shift;
+    return -(i32)q;
+}
+
+static inline f32 ml_phase_blend_i8(f32 phase_val, f32 seq_val, i32 phase_weight, i32 seq_weight, u32 shift) {
+    const i32 sum = phase_weight * (i32)ml_f32_to_i8(phase_val) + seq_weight * (i32)ml_f32_to_i8(seq_val);
+    return ml_i8_to_f32(ml_to_i8(ml_asr_i32(sum, shift)));
+}
+
+static inline i16 ml_filter_step_i16(i16 oldsmp, i16 fil, i16 input, u16 coeff_half, i16 damp, u32 out_shift,
+                                     i8* out_byte, i16* next_fil) {
+    const i16 diff = ml_to_i16((u32)(i32)input - (u32)(i32)oldsmp);
+    const u32 prod = (u32)((i32)diff * (i32)coeff_half) << 2; // muls d1,d6; add.l d6,d6; add.l d6,d6
+    const i16 term = ml_to_i16(prod >> 16);                   // swap d6
+    fil = ml_to_i16((u32)(i32)fil + (u32)(i32)term);
+    oldsmp = ml_to_i16((u32)(i32)oldsmp + (u32)(i32)fil);
+    *out_byte = ml_to_i8(ml_asr_i32((i32)oldsmp, out_shift));
+    const u32 damp_prod = (u32)((i32)fil * (i32)damp) << 1; // muls d2,d3; add.l d3,d3
+    *next_fil = ml_to_i16(damp_prod >> 16);                 // swap d3
+    return oldsmp;
+}
+
 void ml_inst_phase_play(MlPlayInst* pi, MlPlayer* player) {
     if (!pi->effects[MlInstEffect_Phase]) {
         return;
@@ -101,6 +150,7 @@ void ml_inst_phase_play(MlPlayInst* pi, MlPlayer* player) {
     const i32 remaining = len - cnt;
     const i32 sizer_avail = (i32)(sizerend - sizertab);
     const bool do_fill = (pi->effects_par1 & (1 << ML_BIT_PHASE_FILL)) != 0;
+    const bool hq = player->hq_mode;
 
     switch (pi->pha_type) {
         default: { // Phase_Quick
@@ -131,21 +181,24 @@ void ml_inst_phase_play(MlPlayInst* pi, MlPlayer* player) {
             i32 i;
             for (i = 0; i < cnt; i++) {
                 idx = *sizertab++;
-                dsamp[i] = (3.0f * ssamp[idx] + ssamp[seq_pos]) * 0.25f;
+                dsamp[i] = hq ? ((3.0f * ssamp[idx] + ssamp[seq_pos]) * 0.25f)
+                              : ml_phase_blend_i8(ssamp[idx], ssamp[seq_pos], 3, 1, 2);
                 seq_pos++;
             }
             if (!do_fill) {
                 if (remaining > 0) {
                     const f32 last_phase = ssamp[idx];
                     for (; i < len; i++) {
-                        dsamp[i] = (3.0f * last_phase + ssamp[seq_pos]) * 0.25f;
+                        dsamp[i] = hq ? ((3.0f * last_phase + ssamp[seq_pos]) * 0.25f)
+                                      : ml_phase_blend_i8(last_phase, ssamp[seq_pos], 3, 1, 2);
                         seq_pos++;
                     }
                 }
             } else if (remaining > 0) {
                 for (i32 k = 0; i < len; i++, k++) {
                     idx = sizer_start[k < sizer_avail ? k : sizer_avail - 1];
-                    dsamp[i] = (3.0f * ssamp[idx] + ssamp[seq_pos]) * 0.25f;
+                    dsamp[i] = hq ? ((3.0f * ssamp[idx] + ssamp[seq_pos]) * 0.25f)
+                                  : ml_phase_blend_i8(ssamp[idx], ssamp[seq_pos], 3, 1, 2);
                     seq_pos++;
                 }
             }
@@ -158,14 +211,16 @@ void ml_inst_phase_play(MlPlayInst* pi, MlPlayer* player) {
             i32 i;
             for (i = 0; i < cnt; i++) {
                 idx = *sizertab++;
-                dsamp[i] = (ssamp[idx] + ssamp[seq_pos]) * 0.5f;
+                dsamp[i] = hq ? ((ssamp[idx] + ssamp[seq_pos]) * 0.5f)
+                              : ml_phase_blend_i8(ssamp[idx], ssamp[seq_pos], 1, 1, 1);
                 seq_pos++;
             }
             if (!do_fill) {
                 if (remaining > 0) {
                     const f32 last_phase = ssamp[idx];
                     for (; i < len; i++) {
-                        dsamp[i] = (last_phase + ssamp[seq_pos]) * 0.5f;
+                        dsamp[i] = hq ? ((last_phase + ssamp[seq_pos]) * 0.5f)
+                                      : ml_phase_blend_i8(last_phase, ssamp[seq_pos], 1, 1, 1);
                         seq_pos++;
                     }
                 }
@@ -173,7 +228,8 @@ void ml_inst_phase_play(MlPlayInst* pi, MlPlayer* player) {
                 i32 sizer_j = 0;
                 for (; i < len; i++) {
                     idx = sizer_start[sizer_j];
-                    dsamp[i] = (ssamp[idx] + ssamp[seq_pos]) * 0.5f;
+                    dsamp[i] = hq ? ((ssamp[idx] + ssamp[seq_pos]) * 0.5f)
+                                  : ml_phase_blend_i8(ssamp[idx], ssamp[seq_pos], 1, 1, 1);
                     seq_pos++;
                     sizer_j++;
                     if (sizer_j >= cnt) {
@@ -190,21 +246,24 @@ void ml_inst_phase_play(MlPlayInst* pi, MlPlayer* player) {
             i32 i;
             for (i = 0; i < cnt; i++) {
                 idx = *sizertab++;
-                dsamp[i] = (ssamp[idx] + 3.0f * ssamp[seq_pos]) * 0.25f;
+                dsamp[i] = hq ? ((ssamp[idx] + 3.0f * ssamp[seq_pos]) * 0.25f)
+                              : ml_phase_blend_i8(ssamp[idx], ssamp[seq_pos], 1, 3, 2);
                 seq_pos++;
             }
             if (!do_fill) {
                 if (remaining > 0) {
                     const f32 last_phase = ssamp[idx];
                     for (; i < len; i++) {
-                        dsamp[i] = (last_phase + 3.0f * ssamp[seq_pos]) * 0.25f;
+                        dsamp[i] = hq ? ((last_phase + 3.0f * ssamp[seq_pos]) * 0.25f)
+                                      : ml_phase_blend_i8(last_phase, ssamp[seq_pos], 1, 3, 2);
                         seq_pos++;
                     }
                 }
             } else if (remaining > 0) {
                 for (i32 k = 0; i < len; i++, k++) {
                     idx = sizer_start[k < sizer_avail ? k : sizer_avail - 1];
-                    dsamp[i] = (ssamp[idx] + 3.0f * ssamp[seq_pos]) * 0.25f;
+                    dsamp[i] = hq ? ((ssamp[idx] + 3.0f * ssamp[seq_pos]) * 0.25f)
+                                  : ml_phase_blend_i8(ssamp[idx], ssamp[seq_pos], 1, 3, 2);
                     seq_pos++;
                 }
             }
@@ -309,15 +368,31 @@ void ml_inst_mix_play(MlPlayInst* pi, MlPlayer* player) {
     }
 
     if ((player->play_bits & (1 << 1)) == 0) {
-        const f32 scale = (pi->mix_res_fil_boost & (1 << 2)) ? 1.0f : 0.5f;
+        if (player->hq_mode) {
+            const f32 scale = (pi->mix_res_fil_boost & (1 << 2)) ? 1.0f : 0.5f;
 
-        for (i32 i = 0; i < (len - cnt); i++) {
-            dsamp[i] = ml_wrap_asm_byte((ssamp1[i] + ssamp2[cnt + i]) * scale);
-        }
-        if (cnt != 0) {
-            for (i32 i = 0; i < cnt; i++) {
-                const i32 idx = (len - cnt) + i;
-                dsamp[idx] = ml_wrap_asm_byte((ssamp1[idx] + ssamp2[i]) * scale);
+            for (i32 i = 0; i < (len - cnt); i++) {
+                dsamp[i] = ml_wrap_asm_byte((ssamp1[i] + ssamp2[cnt + i]) * scale);
+            }
+            if (cnt != 0) {
+                for (i32 i = 0; i < cnt; i++) {
+                    const i32 idx = (len - cnt) + i;
+                    dsamp[idx] = ml_wrap_asm_byte((ssamp1[idx] + ssamp2[i]) * scale);
+                }
+            }
+        } else {
+            const u32 shift = (pi->mix_res_fil_boost & (1 << 2)) ? 0u : 1u;
+
+            for (i32 i = 0; i < (len - cnt); i++) {
+                const i32 sum = (i32)ml_f32_to_i8(ssamp1[i]) + (i32)ml_f32_to_i8(ssamp2[cnt + i]);
+                dsamp[i] = ml_i8_to_f32(ml_to_i8(ml_asr_i32(sum, shift)));
+            }
+            if (cnt != 0) {
+                for (i32 i = 0; i < cnt; i++) {
+                    const i32 idx = (len - cnt) + i;
+                    const i32 sum = (i32)ml_f32_to_i8(ssamp1[idx]) + (i32)ml_f32_to_i8(ssamp2[i]);
+                    dsamp[idx] = ml_i8_to_f32(ml_to_i8(ml_asr_i32(sum, shift)));
+                }
             }
         }
     }
@@ -415,9 +490,19 @@ void ml_inst_transform_play(MlPlayInst* pi, MlPlayer* player) {
     f32* dsamp = pi->tra_wave_buffer;
 
     if ((player->play_bits & (1 << 1)) == 0) {
-        const f32 t = (f32)cnt / 256.0f;
-        for (i32 i = 0; i < len; i++) {
-            dsamp[i] = ssamp1[i] + (ssamp2[i] - ssamp1[i]) * t;
+        if (player->hq_mode) {
+            const f32 t = (f32)cnt / 256.0f;
+            for (i32 i = 0; i < len; i++) {
+                dsamp[i] = ssamp1[i] + (ssamp2[i] - ssamp1[i]) * t;
+            }
+        } else {
+            for (i32 i = 0; i < len; i++) {
+                const i16 s1 = ml_f32_to_i8(ssamp1[i]);
+                const i16 s2 = ml_f32_to_i8(ssamp2[i]);
+                const i32 prod = (i32)ml_to_i16((u32)(i32)s2 - (u32)(i32)s1) * (i32)(i16)cnt;
+                const i16 step = (i16)ml_asr_i32(prod, 8);
+                dsamp[i] = ml_i8_to_f32(ml_to_i8((i32)s1 + (i32)step));
+            }
         }
     }
 
@@ -482,6 +567,52 @@ void ml_inst_filter_play(MlPlayInst* pi, MlPlayer* player) {
     }
 
     const i32 len = pi->ws_rep_length << 1;
+    cnt &= 0xfffeu;
+
+    if (!player->hq_mode) {
+        const u32 out_shift = (pi->mix_res_fil_boost & 1) ? 6u : 7u;
+        i16 oldsmp;
+        u16 coeff_half;
+        i16 damp;
+        i32 input_shift;
+
+        if (pi->fil_type != 0) {
+            if (pi->fil_last_init != 0) {
+                pi->fil_last_init = 0;
+                oldsmp = (i16)(ml_asr_i32((i32)ml_f32_to_i8(ssamp[len - 1]), 1) * 128);
+            } else {
+                oldsmp = (i16)((i32)ml_f32_to_i8(pi->fil_last_sample) * 128);
+            }
+            const u16 coeff = ml_res_filter_list[cnt >> 1];
+            coeff_half = (u16)(coeff >> 1);
+            const u32 d2_32 = (u32)(u16)(0x8000u - coeff) * 0xe666u;
+            damp = ml_to_i16(d2_32 >> 16);
+            input_shift = 64;
+        } else {
+            if (pi->fil_last_init != 0) {
+                pi->fil_last_init = 0;
+                oldsmp = (i16)((i32)ml_f32_to_i8(ssamp[len - 1]) * 128);
+            } else {
+                oldsmp = (i16)((i32)ml_f32_to_i8(pi->fil_last_sample) * 128);
+            }
+            const u16 coeff = ml_filter_list[cnt >> 1];
+            coeff_half = (u16)(coeff >> 1);
+            const i16 d2_s = ml_to_i16(0x8000u - coeff);
+            const u32 d2_32 = (u32)((i32)d2_s * (i32)(i16)0xf000);
+            damp = ml_to_i16(d2_32 >> 16);
+            input_shift = 128;
+        }
+
+        i16 fil = 0;
+        i8 out_byte = 0;
+        for (i32 i = 0; i < len; i++) {
+            const i16 input = (i16)((i32)ml_f32_to_i8(ssamp[i]) * input_shift);
+            oldsmp = ml_filter_step_i16(oldsmp, fil, input, coeff_half, damp, out_shift, &out_byte, &fil);
+            dsamp[i] = ml_i8_to_f32(out_byte);
+        }
+        pi->fil_last_sample = ml_i8_to_f32(out_byte);
+        return;
+    }
 
     if (pi->fil_type != 0) {
         // Resonance filter
@@ -494,7 +625,6 @@ void ml_inst_filter_play(MlPlayInst* pi, MlPlayer* player) {
         }
 
         f32 fil_f = 0.0f;
-        cnt &= 0xfffeu;
         const u16 coeff = ml_res_filter_list[cnt >> 1];
         const f32 coeff_f = (f32)coeff / 32768.0f;
 
@@ -525,7 +655,6 @@ void ml_inst_filter_play(MlPlayInst* pi, MlPlayer* player) {
         }
 
         f32 fil_f = 0.0f;
-        cnt &= 0xfffeu;
         const u16 coeff = ml_filter_list[cnt >> 1];
         const f32 coeff_f = (f32)coeff / 32768.0f;
 
@@ -603,6 +732,42 @@ void ml_inst_resonance_play(MlPlayInst* pi, MlPlayer* player) {
     }
 
     const u16 len = (u16)(pi->ws_rep_length << 1);
+    cnt >>= 1;
+
+    if (!player->hq_mode) {
+        i16 oldsmp;
+        if (pi->res_last_init != 0) {
+            pi->res_last_init = 0;
+            oldsmp = (i16)(ml_asr_i32((i32)ml_f32_to_i8(ssamp[len - 1]), 2) * 128);
+        } else {
+            oldsmp = (i16)((i32)ml_f32_to_i8(pi->res_last_sample) * 128);
+        }
+
+        const i32 res = (i32)ml_resonance_list[cnt];
+        const u32 amp_temp = (u32)(u16)(0x8000u - ml_res_amp_list[pi->res_amp]) * 0xe666u;
+        const i16 damp = ml_to_i16(amp_temp >> 16);
+        const u32 out_shift = (pi->mix_res_fil_boost & (1 << 1)) ? 6u : 7u;
+
+        i16 fil = 0;
+        i8 out_byte = 0;
+        for (i32 i = 0; i < len; i++) {
+            const i16 input = (i16)((i32)ml_f32_to_i8(ssamp[i]) * 32);
+            const i16 diff = ml_to_i16((u32)(i32)input - (u32)(i32)oldsmp);
+            const i32 dividend = (i32)diff * 128;
+            const i32 quotient = dividend / res;
+            const i16 term = (quotient >= -32768 && quotient <= 32767) ? (i16)quotient : ml_to_i16((u32)dividend);
+            fil = ml_to_i16((u32)(i32)fil + (u32)(i32)term);
+            oldsmp = ml_to_i16((u32)(i32)oldsmp + (u32)(i32)fil);
+            out_byte = ml_to_i8(ml_asr_i32((i32)oldsmp, out_shift));
+            dsamp[i] = ml_i8_to_f32(out_byte);
+            const u32 damp_prod = (u32)((i32)fil * (i32)damp) << 1;
+            fil = ml_to_i16(damp_prod >> 16);
+        }
+
+        pi->reso_sinus = 0.0f;
+        pi->res_last_sample = ml_i8_to_f32(out_byte);
+        return;
+    }
 
     f32 oldsmp_f;
     if (pi->res_last_init != 0) {
@@ -613,7 +778,6 @@ void ml_inst_resonance_play(MlPlayInst* pi, MlPlayer* player) {
     }
 
     f32 fil_f = 0.0f;
-    cnt >>= 1;
 
     const f32 res_f = (f32)ml_resonance_list[cnt];
     const u32 amp_temp = (u32)(32768u - ml_res_amp_list[pi->res_amp]) * 0xe666u;

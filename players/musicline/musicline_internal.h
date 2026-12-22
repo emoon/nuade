@@ -986,6 +986,7 @@ struct MlPlayer {
 
     i32 output_rate;
     f32 stereo_sep;
+    bool hq_mode;
 
     i32 rb_size;
     i32 max_output_tick;

@@ -35,6 +35,10 @@ void ml_destroy(MlPlayer* player);
 // (Re)start a playable subsong at the given output sample rate.
 bool ml_start(MlPlayer* player, uint32_t subsong, uint32_t sample_rate);
 
+// Enable or disable HQ float waveform DSP (default false = authentic 68k 8-bit integer DSP).
+void ml_set_hq_mode(MlPlayer* player, bool enabled);
+bool ml_hq_mode(const MlPlayer* player);
+
 // Render interleaved stereo float samples.
 MlRenderResult ml_render(MlPlayer* player, float* stereo, uint32_t frames);
 

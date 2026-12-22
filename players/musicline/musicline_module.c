@@ -1386,6 +1386,16 @@ bool ml_start(MlPlayer* player, u32 subsong, u32 sample_rate) {
     return init_tune(player, (u32)tune_idx);
 }
 
+void ml_set_hq_mode(MlPlayer* player, bool enabled) {
+    if (player != nullptr) {
+        player->hq_mode = enabled;
+    }
+}
+
+bool ml_hq_mode(const MlPlayer* player) {
+    return (player != nullptr) ? player->hq_mode : false;
+}
+
 MlRenderResult ml_render(MlPlayer* player, f32* stereo, u32 frames) {
     MlRenderResult result = { 0 };
     if (player == nullptr || stereo == nullptr || frames == 0) {

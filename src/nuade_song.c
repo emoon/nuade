@@ -59,6 +59,7 @@ struct NuadeSong {
     u32 loops;
     u32 repeat_count;
     f32 stereo_separation;
+    bool hq_mode;
     NuadeVoiceInfo* tag_info; // scratch for tagging started sounds with their instrument, voice_count long
 
     // The scan behind the row grid (NuadePlayer.grid_ticks) and the subsong it was made for.
@@ -270,7 +271,9 @@ NuadeSongResult nuade_open_ex(const NuadeOpenParams* params) {
     }
 
     song->io = io;
-    const NuadeSongSource source = { .data = song->data, .size = song->size, .path = song->path, .io = io };
+    song->hq_mode = params->hq_mode;
+    const NuadeSongSource source
+        = { .data = song->data, .size = song->size, .path = song->path, .io = io, .hq_mode = params->hq_mode };
     const NuadePlayerOpenResult opened = song->player->open(&source);
     if (opened.user_data == nullptr) {
         NuadeSongResult result = { 0 };
@@ -826,8 +829,12 @@ NuadeScan* nuade_scan(const NuadeSong* song, uint32_t subsong, uint32_t sample_r
     if (song == nullptr || song->voices == nullptr || subsong >= song->info.subsong_count || sample_rate == 0) {
         return nullptr;
     }
-    const NuadeOpenParams params
-        = { .path = song->path, .data = song->data, .size = song->size, .io = song->io, .player = song->player };
+    const NuadeOpenParams params = { .path = song->path,
+                                     .data = song->data,
+                                     .size = song->size,
+                                     .io = song->io,
+                                     .player = song->player,
+                                     .hq_mode = song->hq_mode };
     const NuadeSongResult copy = nuade_open_ex(&params);
     NuadeScan* scan = (NuadeScan*)calloc(1, sizeof(NuadeScan));
     NuadeVoiceInfo* info = (NuadeVoiceInfo*)calloc(song->info.display_voices, sizeof(NuadeVoiceInfo));
@@ -914,6 +921,17 @@ bool nuade_set_stereo_separation(NuadeSong* song, float separation) {
     return true;
 }
 
+bool nuade_set_hq_mode(NuadeSong* song, bool enabled) {
+    if (song == nullptr || song->player->set_hq_mode == nullptr) {
+        return false;
+    }
+    if (!song->player->set_hq_mode(song->user_data, enabled)) {
+        return false;
+    }
+    song->hq_mode = enabled;
+    return true;
+}
+
 bool nuade_mute_voice(NuadeSong* song, uint32_t voice, bool mute) {
     if (song == nullptr || song->voices == nullptr || (song->own_display && !song->info.player_mutes)) {
         return false;
@@ -982,5 +1000,5 @@ bool nuade_sample_get(NuadeSong* song, uint32_t n, NuadeExportSample* out) {
     }
     *out = (NuadeExportSample) { 0 };
     return song->player->sample_get(song->user_data, n, out) && out->data != nullptr && out->frames != 0
-        && (out->bits == 8 || out->bits == 16);
+           && (out->bits == 8 || out->bits == 16);
 }

@@ -20,6 +20,7 @@ static NuadePlayerOpenResult musicline_open(const NuadeSongSource* source) {
         snprintf(result.error.message, sizeof(result.error.message), "not a valid Musicline module");
         return result;
     }
+    ml_set_hq_mode(player, source->hq_mode);
     result.user_data = player;
     result.info = (NuadeSongInfo) {
         .voice_count = ml_voice_count(player),
@@ -65,6 +66,11 @@ static void musicline_metadata(void* user_data, const NuadeMetadataSink* sink) {
     }
 }
 
+static bool musicline_set_hq_mode(void* user_data, bool enabled) {
+    ml_set_hq_mode((MlPlayer*)user_data, enabled);
+    return true;
+}
+
 const NuadePlayer nuade_player_musicline = {
     .api_version = NUADE_PLAYER_API_VERSION,
     .id = "musicline",
@@ -77,6 +83,7 @@ const NuadePlayer nuade_player_musicline = {
     .start = musicline_start,
     .render_raw = musicline_render_raw,
     .metadata = musicline_metadata,
+    .set_hq_mode = musicline_set_hq_mode,
 };
 
 MlPlayer* ml_from_nuade(NuadeSong* song) {

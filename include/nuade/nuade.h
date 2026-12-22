@@ -25,6 +25,7 @@ typedef struct NuadeOpenParams {
     size_t size;
     const NuadeIo* io;         // 0 = local files (nuade_io_default)
     const NuadePlayer* player; // 0 = probe every compiled-in player
+    bool hq_mode;              // false (default) = authentic hardware/8-bit mode; true = higher-res where supported
 } NuadeOpenParams;
 
 typedef struct NuadeDuration {
@@ -162,6 +163,10 @@ void nuade_set_repeat_count(NuadeSong* song, uint32_t count);
 // Above 1 widens: each side also gets an inverted copy of the other (at 2 a hard-left voice is 1.5 left, -0.5 right).
 // The mono sum (L + R) is the same at every value. Returns false (and changes nothing) outside 0..2.
 bool nuade_set_stereo_separation(NuadeSong* song, float separation);
+
+// Enable or disable higher-resolution sample/effect generation for players that support changing it at runtime.
+// Returns false (and changes nothing) when the song's player does not support it.
+bool nuade_set_hq_mode(NuadeSong* song, bool enabled);
 
 // Leave a voice out of the stereo mix, as the song's own voice numbering (0..voice_count-1). The voice still plays on:
 // the song's timing, seek and duration do not change, and the `voices` buffers of nuade_render, nuade_vu and

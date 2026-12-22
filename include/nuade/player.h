@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define NUADE_PLAYER_API_VERSION 2
+#define NUADE_PLAYER_API_VERSION 3
 
 // Metadata tags (NuadeMetadataSink.set_tag keys)
 #define NUADE_META_TITLE "title"
@@ -49,6 +49,7 @@ typedef struct NuadeSongSource {
     size_t size;
     const char* path;  // external files resolve against it; 0 when the song came from memory without a path
     const NuadeIo* io; // never 0
+    bool hq_mode;      // when true, generate higher-res samples/effects than the original hardware where supported
 } NuadeSongSource;
 
 typedef struct NuadeSongInfo {
@@ -183,11 +184,16 @@ typedef struct NuadePlayer {
     // from there, not from the mixer.
     uint32_t (*grid_ticks)(void* user_data, uint32_t subsong);
 
+    // Quality mode, optional: toggle higher-res sample/effect generation at runtime where supported.
+    // Returns false if the player cannot change mode after open.
+    bool (*set_hq_mode)(void* user_data, bool enabled);
+
     // Test harness, optional: write the player's per-tick state to `path` ("-" = stderr, "" = off), for A/B against
     // the original. False if the file cannot be opened.
     bool (*dump_state)(void* user_data, const char* path);
 
-    // Sample export, optional (see NuadeExportSample). Both or neither. Data pointed to by `out` stays valid until close.
+    // Sample export, optional (see NuadeExportSample). Both or neither. Data pointed to by `out` stays valid until
+    // close.
     uint32_t (*sample_count)(void* user_data);
     bool (*sample_get)(void* user_data, uint32_t n, NuadeExportSample* out);
 } NuadePlayer;
