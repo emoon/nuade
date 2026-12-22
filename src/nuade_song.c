@@ -428,8 +428,6 @@ static NuadeRenderResult render_ticked(NuadeSong* song, float* stereo, float* co
                              song->own_display ? nullptr : song->voices, grid_clock(song));
             if (tick.flags & NuadeTick_Looped) {
                 song->ticks_run = 0; // the grid is one pass of the song
-            }
-            if (tick.flags & NuadeTick_Looped) {
                 result.flags |= NuadeRenderFlags_Looped;
                 song->loops++;
                 if (song->repeat_count != 0 && song->loops >= song->repeat_count) {
