@@ -5,9 +5,12 @@ set(NUADE_PLAYER_SOURCES
     musicline_fx.c
     musicline_inst.c
     musicline_loader.c
+    musicline_loop.c
     musicline_module.c
     musicline_nuade.c
+    musicline_query.c
     musicline_render.c
     musicline_sfx.c
+    musicline_softmix.c
     musicline_tables.c
 )

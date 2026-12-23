@@ -107,11 +107,14 @@ static NuadeTrackerInfoResult musicline_tracker_info(void* user_data, const Nuad
     return (NuadeTrackerInfoResult) { .valid = true,
                                       .info = { .channels = ml_active_channels(player),
                                                 .rows = rows,
-                                                .column_count = 4,
+                                                .column_count = 2 + ML_MAX_FX,
                                                 .columns = { { "note", NuadeColumn_Note, 3, -1 },
                                                              { "ins", NuadeColumn_Hex, 2, 0 },
-                                                             { "fx", NuadeColumn_Hex, 2, 0 },
-                                                             { "arg", NuadeColumn_Hex, 2, 0 } } } };
+                                                             { "fx1", NuadeColumn_Hex, 4, 0 },
+                                                             { "fx2", NuadeColumn_Hex, 4, 0 },
+                                                             { "fx3", NuadeColumn_Hex, 4, 0 },
+                                                             { "fx4", NuadeColumn_Hex, 4, 0 },
+                                                             { "fx5", NuadeColumn_Hex, 4, 0 } } } };
 }
 
 static NuadePatternCell musicline_cell(const void* ctx, uint32_t order, uint32_t channel, uint32_t row) {
@@ -123,9 +126,10 @@ static NuadePatternCell musicline_cell(const void* ctx, uint32_t order, uint32_t
     if (c.inst != 0) {
         cell.value[1] = c.inst;
     }
-    if (c.effect != 0 || c.param != 0) {
-        cell.value[2] = c.effect;
-        cell.value[3] = c.param;
+    for (uint32_t j = 0; j < ML_MAX_FX; j++) {
+        if (c.fx[j] != 0) {
+            cell.value[2 + j] = c.fx[j];
+        }
     }
     return cell;
 }

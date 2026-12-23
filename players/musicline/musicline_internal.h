@@ -17,7 +17,7 @@
 #define ML_EMPTY_PART_INDEX 1024
 #define ML_MAX_PARTS (ML_EMPTY_PART_INDEX + 1)
 #define ML_PART_SIZE 128
-#define ML_MAX_FX_CHANGES_PER_LINE 5
+#define ML_MAX_FX_CHANGES_PER_LINE ML_MAX_FX
 #define ML_INST_SLOTS 4
 #define ML_MAX_INTERNAL_TICK 1200
 #define ML_SOFT_MIX_MAX 4096
@@ -878,7 +878,6 @@ typedef struct {
 
 typedef struct {
     u64 hash;
-    u64 samples;
     bool used;
 } MlSeenState;
 
@@ -927,8 +926,6 @@ struct MlPlayer {
     f64 samples_per_tick;
     f64 tick_accum;
     u32 current_tick_size;
-    f64 current;
-    u64 tick_count;
     u32 read_pos;
     u32 write_pos;
 
@@ -943,7 +940,6 @@ struct MlPlayer {
 
     bool loop_detected;
     bool loop_reported;
-    u64 total_samples_accum;
     MlSeenState* seen_states;
     u32 seen_cap;
     u32 seen_count;
@@ -955,7 +951,6 @@ struct MlPlayer {
     char info_text[5][65];
 
     i32 output_rate;
-    f32 stereo_sep;
     bool hq_mode;
 
     i32 rb_size;
@@ -1052,6 +1047,17 @@ void ml_inst_per_calc(MlPlayInst* pi);
 // Loader (musicline_loader.c)
 bool ml_load_mod(MlPlayer* player, const u8* mod, u32 len);
 void ml_free_mod(MlPlayer* player);
+
+// Loop detection (musicline_loop.c)
+void ml_loop_seen_clear(MlPlayer* player);
+void ml_loop_check_state(MlPlayer* player);
+
+// Software mixer (musicline_softmix.c)
+void ml_soft_mix_resample(MlPlayer* player, i32 ch, bool add);
+void ml_soft_mix_finalize(MlPlayer* player, i32 size);
+
+// Queries (musicline_query.c)
+i32 ml_module_subsong_index(const MlPlayer* player, u32 subsong);
 
 // Module (musicline_module.c)
 void ml_module_end_tune(MlPlayer* player);

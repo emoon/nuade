@@ -17,6 +17,7 @@ extern "C" {
 #define ML_MAX_CHANNELS 8
 #define ML_MAX_ORDERS 256
 #define ML_NOTE_END_OF_PART 127
+#define ML_MAX_FX 5
 #define ML_INTERNAL_RATE 28150
 
 typedef struct MlPlayer MlPlayer;
@@ -65,10 +66,11 @@ typedef struct MlVoiceState {
 } MlVoiceState;
 
 typedef struct MlCell {
-    uint8_t note;   // 0 empty, 1..126 note (C--1 = 1), ML_NOTE_END_OF_PART end of part, 0x80+ jump
-    uint8_t inst;   // 0 empty, 1..255 instrument
-    uint8_t effect; // first non-zero effect command byte, 0 if none
-    uint8_t param;  // argument byte of that effect
+    uint8_t note;           // 0 empty, 1..126 note (C--1 = 1), ML_NOTE_END_OF_PART end of part, 0x80+ jump
+    uint8_t inst;           // 0 empty, 1..255 instrument
+    uint8_t effect;         // first non-zero effect command byte, 0 if none
+    uint8_t param;          // argument byte of that effect
+    uint16_t fx[ML_MAX_FX]; // all 5 raw effect slots (command << 8 | param), 0 if empty
 } MlCell;
 
 // Current playback position reported from channel 0 (rows matches ml_order_rows for that order).
