@@ -28,6 +28,12 @@ static NuadePlayerOpenResult digmug_open(const NuadeSongSource* source) {
         snprintf(result.error.message, sizeof(result.error.message), "not a valid Digital Mugician module");
         return result;
     }
+    if (!dm_set_hq_mode(module, source->hq_mode)) {
+        dm_destroy(module);
+        result.error.status = NuadeStatus_OutOfMemory;
+        snprintf(result.error.message, sizeof(result.error.message), "out of memory");
+        return result;
+    }
     DigmugNuade* state = (DigmugNuade*)calloc(1, sizeof(DigmugNuade));
     if (state == nullptr) {
         dm_destroy(module);
@@ -164,6 +170,10 @@ static bool digmug_sample_get(void* user_data, uint32_t n, NuadeExportSample* ou
     return true;
 }
 
+static bool digmug_set_hq_mode(void* user_data, bool enabled) {
+    return dm_set_hq_mode(((DigmugNuade*)user_data)->module, enabled);
+}
+
 const NuadePlayer nuade_player_digmug = {
     .api_version = NUADE_PLAYER_API_VERSION,
     .id = "digmug",
@@ -182,6 +192,7 @@ const NuadePlayer nuade_player_digmug = {
     .tracker_cells = digmug_tracker_cells,
     .sample_count = digmug_sample_count,
     .sample_get = digmug_sample_get,
+    .set_hq_mode = digmug_set_hq_mode,
 };
 
 DmModule* dm_from_nuade(NuadeSong* song) {

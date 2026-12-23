@@ -165,8 +165,9 @@ typedef struct DmChannel {
     uint16_t volume;      // Amiga volume 0-64
     uint32_t period;
     bool active;
-    bool play_pending;  // a new sample starts
-    bool latch_pending; // the loop registers were rewritten while the old sample keeps playing
+    bool play_pending;     // a new sample starts
+    bool latch_pending;    // the loop registers were rewritten while the old sample keeps playing
+    int8_t waveform_index; // 0..31 for a waveform channel, -1 for a PCM sample
 } DmChannel;
 
 struct DmModule {
@@ -195,6 +196,8 @@ struct DmModule {
     // What playback uses: copies of the instruments and waveforms, made at start
     DmInstrument* play_instruments;
     int8_t** play_waveforms;
+    float** play_waveforms_f;      // HQ mode float working waveforms (128 floats each, -128..127 scale)
+    int16_t** play_waveforms_s16;  // HQ mode 16-bit waveforms synced for NuadeVoices (128 samples each)
     DmSample* samples;
 
     // Playing state
@@ -239,6 +242,9 @@ struct DmModule {
 
     // Amiga filter state (low-pass)
     bool amiga_filter;
+
+    bool hq_mode;
+    bool mode_dirty;
 };
 
 // True when the data carries a Digital Mugician (1 or 2) module mark.
@@ -246,6 +252,9 @@ bool dm_probe(const uint8_t* data, size_t size);
 
 DmModule* dm_create(const uint8_t* data, size_t size);
 void dm_destroy(DmModule* module);
+
+bool dm_set_hq_mode(DmModule* module, bool enabled);
+bool dm_hq_mode(const DmModule* module);
 
 int dm_subsong_count(const DmModule* module);
 // (Re)start a subsong from its first position; the player drives `voices` from then on.
