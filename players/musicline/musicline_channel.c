@@ -139,6 +139,7 @@ void ml_channel_play_voice(MlChannel* chan, MlPlayer* player) {
             }
         }
 
+        chan->tune_pos_work = pos;
         chan->part_num = (u16)(((u16)cmd << 8) | data_byte);
         chan->transpose_num = (i8)(hi - 0x10);
         MlPart* part = player->part_list[chan->part_num];

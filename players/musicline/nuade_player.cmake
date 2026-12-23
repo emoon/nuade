@@ -4,6 +4,7 @@ set(NUADE_PLAYER_SOURCES
     musicline_effects.c
     musicline_fx.c
     musicline_inst.c
+    musicline_loader.c
     musicline_module.c
     musicline_nuade.c
     musicline_render.c

@@ -89,8 +89,23 @@ void ml_inst_play_dma_and_mix(MlPlayInst* pi, MlPlayer* player) {
     }
 
     if (player->play_mode == 0) {
+        const u32 ch = player->channel_num;
+        MlSfx* src = player->p_mix_chord[ch];
+        if (src->mix && src->mix_buf != nullptr && player->voice_temp[ch] != nullptr) {
+            i32 n = (i32)player->current_tick_size;
+            if (n > player->max_output_tick) {
+                n = player->max_output_tick;
+            }
+            if (n > src->mix_buf_samples) {
+                n = src->mix_buf_samples;
+            }
+            for (i32 i = 0; i < n; i++) {
+                // ml_sfx_mix preserves L+R = sample; save_float_data scales the stereo mix by 0.5f.
+                player->voice_temp[ch][i] += src->mix_buf[i] * 0.5f;
+            }
+        }
         player->p_mix_chan->song_speed = player->current_tick_size;
-        ml_sfx_mix(player->p_mix_chord[player->channel_num], player->p_mix_chan);
+        ml_sfx_mix(src, player->p_mix_chan);
     }
 
     ml_sfx_copy_values(&pi->sfx, player->p_mix_chord[player->channel_num]);

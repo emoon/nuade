@@ -14,7 +14,8 @@
 
 #define ML_MAX_INSTRUMENTS 256
 #define ML_MAX_TUNES 256
-#define ML_MAX_PARTS 1025
+#define ML_EMPTY_PART_INDEX 1024
+#define ML_MAX_PARTS (ML_EMPTY_PART_INDEX + 1)
 #define ML_PART_SIZE 128
 #define ML_MAX_FX_CHANGES_PER_LINE 5
 #define ML_INST_SLOTS 4
@@ -152,31 +153,18 @@
 
 // Instrument effect bit positions
 
-#define ML_BIT_ADSR 0
 #define ML_BIT_ADSR_HOLD_SUSTAIN 0
-#define ML_BIT_VIBRATO 1
-#define ML_BIT_TREMOLO 2
-#define ML_BIT_ARPEGGIO 3
-#define ML_BIT_LOOP 4
-#define ML_BIT_LOOP_STOP 5
-#define ML_BIT_WSLOOP 7
-
-#define ML_BIT_TRANSFORM 0
 #define ML_BIT_TRANSFORM_INIT 1
 #define ML_BIT_TRANSFORM_STEP 2
-#define ML_BIT_PHASE 1
 #define ML_BIT_PHASE_INIT 3
 #define ML_BIT_PHASE_STEP 4
 #define ML_BIT_PHASE_FILL 5
-#define ML_BIT_MIX 2
 #define ML_BIT_MIX_INIT 0
 #define ML_BIT_MIX_STEP 1
 #define ML_BIT_MIX_BUFF 2
 #define ML_BIT_MIX_COUNTER 3
-#define ML_BIT_RESONANCE 3
 #define ML_BIT_RESONANCE_INIT 4
 #define ML_BIT_RESONANCE_STEP 5
-#define ML_BIT_FILTER 4
 #define ML_BIT_FILTER_INIT 6
 #define ML_BIT_FILTER_STEP 7
 #define ML_BIT_LOOP_INIT 6
@@ -405,7 +393,7 @@ static inline u8 ml_chli_data(u16 fx) {
 }
 
 typedef struct {
-    MlChnlLine data[256];
+    MlChnlLine data[ML_MAX_ORDERS];
 } MlChnl;
 
 typedef struct {
@@ -477,17 +465,10 @@ typedef struct {
     u16 atk_spd;
     u16 attack;
     u16 depth;
-} MlVib;
+} MlLfo;
 
-typedef struct {
-    u8 dir;
-    u8 wave_num;
-    u16 speed;
-    u16 delay;
-    u16 atk_spd;
-    u16 attack;
-    u16 depth;
-} MlTre;
+typedef MlLfo MlVib;
+typedef MlLfo MlTre;
 
 typedef struct {
     u16 table;
@@ -563,9 +544,7 @@ typedef struct {
     MlSmpl smpl;
     i8 title[32];
     u16 smpl_start;
-    u16 smpl_end;
     u16 smpl_rep_start;
-    u16 smpl_rep_len;
     u16 volume;
     u8 transpose;
     u8 slide_speed;
@@ -687,8 +666,6 @@ typedef struct {
     u16 chord_period2;
     u16 chord_period3;
 
-    u16 vu_amp;
-    u16 vu_old_amp;
     u16 vu_period;
     u16 vu_volume;
     f32* vu_ws_pointer;
@@ -829,7 +806,6 @@ typedef struct {
     i16 loo_spd;
     f32* loo_ws_pointer;
 
-    f32 channel_buffer[4096];
     f32 tra_wave_buffer[4096];
     f32 pha_wave_buffer[4096];
     f32 mix_wave_buffer[4096];
@@ -866,6 +842,7 @@ typedef struct {
     u8 part_grv;
 
     u8 tune_pos;
+    u8 tune_pos_work;
     u8 part_pos;
     u8 part_pos_work;
 
@@ -931,8 +908,6 @@ struct MlPlayer {
 
     u16 master_vol;
     u16 int_mode;
-    i32 pattern;
-    u16 version;
     i32 channel_check;
     i32 channel_pos_check;
     bool play;
@@ -940,10 +915,6 @@ struct MlPlayer {
 
     i32 note;
     i32 inst;
-    i32 single_channel;
-    i32 valid_single_channel;
-    i32 mix_chord;
-    i32 channel;
 
     MlTune* tune_list[ML_MAX_TUNES];
     MlPart* part_list[ML_MAX_PARTS];
@@ -967,12 +938,11 @@ struct MlPlayer {
 
     MlSoftMixChan soft_mix_chan[ML_MAX_CHANNELS];
     f32 soft_mix_buf[4][2][ML_SOFT_MIX_MAX];
+    f32 voice_soft_buf[ML_MAX_CHANNELS][2][ML_SOFT_MIX_MAX];
     i32 double_buf;
-    i32 mix_length;
 
     bool loop_detected;
     bool loop_reported;
-    u64 loop_duration_samples;
     u64 total_samples_accum;
     MlSeenState* seen_states;
     u32 seen_cap;
@@ -992,6 +962,8 @@ struct MlPlayer {
     i32 max_output_tick;
     f32* ring_buf; // interleaved stereo floats (rb_size * 2)
     f32* temp_buf; // interleaved stereo floats (max_output_tick * 2)
+    f32* voice_ring[ML_MAX_CHANNELS]; // mono float ring buffer per channel (rb_size)
+    f32* voice_temp[ML_MAX_CHANNELS]; // mono float tick buffer per channel (max_output_tick)
 };
 
 // Sfx (musicline_sfx.c)
@@ -1077,10 +1049,13 @@ void ml_inst_loop_vu_pointers(MlPlayInst* pi);
 void ml_inst_play_dma(MlPlayInst* pi, MlPlayer* player);
 void ml_inst_per_calc(MlPlayInst* pi);
 
+// Loader (musicline_loader.c)
+bool ml_load_mod(MlPlayer* player, const u8* mod, u32 len);
+void ml_free_mod(MlPlayer* player);
+
 // Module (musicline_module.c)
 void ml_module_end_tune(MlPlayer* player);
 bool ml_module_is_song_end(const MlPlayer* player);
 void ml_module_update_channel(MlPlayer* player);
 void ml_module_set_song_speed(MlPlayer* player, i32 bpm);
-void ml_module_set_output_rate(MlPlayer* player, i32 rate);
-void ml_module_set_stereo_separation(MlPlayer* player, f32 sep);
+bool ml_module_set_output_rate(MlPlayer* player, i32 rate);
