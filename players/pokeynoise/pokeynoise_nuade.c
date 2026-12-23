@@ -47,6 +47,14 @@ static void pokeynoise_metadata(void* user_data, const NuadeMetadataSink* sink) 
     sink->set_tag(sink->ctx, NUADE_META_FORMAT, "Pokeynoise");
 }
 
+#define PN_GRID_TICKS 6 // voices run independently: display grid only
+
+static uint32_t pokeynoise_grid_ticks(void* user_data, uint32_t subsong) {
+    (void)user_data;
+    (void)subsong;
+    return PN_GRID_TICKS;
+}
+
 static uint32_t pokeynoise_voice_info(void* user_data, NuadeVoiceInfo* out, uint32_t cap) {
     const PnPlayer* player = (const PnPlayer*)user_data;
     const uint32_t n = cap < PN_VOICES ? cap : PN_VOICES;
@@ -71,6 +79,7 @@ const NuadePlayer nuade_player_pokeynoise = {
     .tick = pokeynoise_tick,
     .metadata = pokeynoise_metadata,
     .voice_info = pokeynoise_voice_info,
+    .grid_ticks = pokeynoise_grid_ticks,
 };
 
 PnPlayer* pn_from_nuade(NuadeSong* song) {

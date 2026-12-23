@@ -102,7 +102,9 @@ static NuadeTrackerInfoResult soundmon_tracker_info(void* user_data, const Nuade
 
 static NuadePatternCell soundmon_cell(const void* ctx, uint32_t order, uint32_t channel, uint32_t row) {
     NuadePatternCell cell = nuade_cell_empty();
-    const SmCell c = sm_pattern_cell((const SmModule*)ctx, (int)order, (int)channel, (int)row);
+    // SoundMon's voice n plays on Paula channel 3 - n (matching soundmon_voice_info and sync_voice).
+    const int voice = (int)(SOUNDMON_NUADE_VOICES - 1 - channel);
+    const SmCell c = sm_pattern_cell((const SmModule*)ctx, (int)order, voice, (int)row);
     if (c.note != 0) {
         cell.value[0] = c.note + SOUNDMON_NOTE_BASE;
     }

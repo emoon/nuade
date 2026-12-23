@@ -206,6 +206,7 @@ typedef enum StepResult {
 static void start_note(RhstVoice* v, uint8_t note) {
     v->note = note;
     if (!v->tie) {
+        v->note_starts++;
         v->volume = v->start_volume;
         v->envelope = true;
         v->attack = true;
@@ -565,7 +566,19 @@ static void sync_channel(RhstPlayer* p, uint32_t channel, NuadeVoices* voices) {
 uint32_t rhst_voice_info(const RhstPlayer* player, NuadeVoiceInfo* out, uint32_t cap) {
     const uint32_t count = cap < RHST_CHANNELS ? cap : RHST_CHANNELS;
     for (uint32_t i = 0; i < count; i++) {
-        out[i] = (NuadeVoiceInfo) { .note = -1, .instrument = channel_instrument(player, i) };
+        int32_t note = -1;
+        uint32_t note_starts = 0;
+        if (i < RHST_RAW_VOICES) {
+            note_starts = player->voices[i].note_starts;
+            if (note_starts > 0) {
+                // Tone frequency is 3546895 / (8 * (out_period << 2)); note 0 is C-1 (12 in NuadeColumn_Note).
+                const int32_t raw_note = (int32_t)(int16_t)player->voices[i].note + 12;
+                note = raw_note >= 0 ? raw_note : 0;
+            }
+        }
+        out[i] = (NuadeVoiceInfo) {
+            .note = note, .instrument = channel_instrument(player, i), .note_starts = note_starts
+        };
     }
     return count;
 }

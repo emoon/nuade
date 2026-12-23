@@ -54,6 +54,14 @@ static void paulsummers_metadata(void* user_data, const NuadeMetadataSink* sink)
     sink->set_tag(sink->ctx, NUADE_META_FORMAT, "Paul Summers");
 }
 
+#define PS_GRID_TICKS 6 // voices run independently: display grid only
+
+static uint32_t paulsummers_grid_ticks(void* user_data, uint32_t subsong) {
+    (void)user_data;
+    (void)subsong;
+    return PS_GRID_TICKS;
+}
+
 static uint32_t paulsummers_voice_info(void* user_data, NuadeVoiceInfo* out, uint32_t cap) {
     const PsPlayer* player = (const PsPlayer*)user_data;
     const uint32_t n = cap < PS_VOICES ? cap : PS_VOICES;
@@ -94,6 +102,7 @@ const NuadePlayer nuade_player_paulsummers = {
     .tick = paulsummers_tick,
     .metadata = paulsummers_metadata,
     .voice_info = paulsummers_voice_info,
+    .grid_ticks = paulsummers_grid_ticks,
     .sample_count = paulsummers_sample_count,
     .sample_get = paulsummers_sample_get,
 };

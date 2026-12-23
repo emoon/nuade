@@ -59,6 +59,14 @@ static void thomashermann_metadata(void* user_data, const NuadeMetadataSink* sin
     sink->set_tag(sink->ctx, NUADE_META_FORMAT, "Thomas Hermann");
 }
 
+#define THM_GRID_TICKS 6 // voices run independently: display grid only
+
+static uint32_t thomashermann_grid_ticks(void* user_data, uint32_t subsong) {
+    (void)user_data;
+    (void)subsong;
+    return THM_GRID_TICKS;
+}
+
 static uint32_t thomashermann_voice_info(void* user_data, NuadeVoiceInfo* out, uint32_t cap) {
     const ThmPlayer* player = (const ThmPlayer*)user_data;
     const uint32_t n = cap < THM_VOICES ? cap : THM_VOICES;
@@ -99,6 +107,7 @@ const NuadePlayer nuade_player_thomashermann = {
     .tick = thomashermann_tick,
     .metadata = thomashermann_metadata,
     .voice_info = thomashermann_voice_info,
+    .grid_ticks = thomashermann_grid_ticks,
     .sample_count = thomashermann_sample_count,
     .sample_get = thomashermann_sample_get,
 };

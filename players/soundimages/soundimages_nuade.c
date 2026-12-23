@@ -59,6 +59,14 @@ static void soundimages_metadata(void* user_data, const NuadeMetadataSink* sink)
     sink->set_tag(sink->ctx, NUADE_META_FORMAT, si_format_name((const SiPlayer*)user_data));
 }
 
+#define SI_GRID_TICKS 6 // voices run independently: display grid only
+
+static uint32_t soundimages_grid_ticks(void* user_data, uint32_t subsong) {
+    (void)user_data;
+    (void)subsong;
+    return SI_GRID_TICKS;
+}
+
 static uint32_t soundimages_voice_info(void* user_data, NuadeVoiceInfo* out, uint32_t cap) {
     const SiPlayer* player = (const SiPlayer*)user_data;
     const uint32_t n = cap < SI_VOICES ? cap : SI_VOICES;
@@ -101,6 +109,7 @@ const NuadePlayer nuade_player_soundimages = {
     .tick = soundimages_tick,
     .metadata = soundimages_metadata,
     .voice_info = soundimages_voice_info,
+    .grid_ticks = soundimages_grid_ticks,
     .sample_count = soundimages_sample_count,
     .sample_get = soundimages_sample_get,
 };

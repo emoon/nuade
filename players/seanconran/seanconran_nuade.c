@@ -4,6 +4,7 @@
 #include <nuade/player.h>
 
 #include "nuade_base.h"
+#include "nuade_tracker.h"
 #include <nuade/players/seanconran.h>
 #include <stdio.h>
 
@@ -45,11 +46,21 @@ static NuadeTickResult seanconran_tick(void* user_data, NuadeVoices* voices) {
                                         | (tick.ended ? NuadeTick_Ended : 0) };
 }
 
+#define SCR_GRID_TICKS 6 // voices run independently: display grid only
+
+static uint32_t seanconran_grid_ticks(void* user_data, uint32_t subsong) {
+    (void)user_data;
+    (void)subsong;
+    return SCR_GRID_TICKS;
+}
+
 static uint32_t seanconran_voice_info(void* user_data, NuadeVoiceInfo* out, uint32_t cap) {
     const ScrPlayer* player = (const ScrPlayer*)user_data;
     const uint32_t count = cap < SCR_VOICES ? cap : SCR_VOICES;
     for (uint32_t i = 0; i < count; i++) {
-        out[i] = (NuadeVoiceInfo) { .note = -1, .instrument = player->voices[i].instrument };
+        const uint16_t period = player->voices[i].paula.period;
+        const int32_t note = (period != 0 && period != 0xFFFF) ? nuade_period_to_note(period) : -1;
+        out[i] = (NuadeVoiceInfo) { .note = note, .instrument = player->voices[i].instrument };
     }
     return count;
 }
@@ -72,6 +83,7 @@ const NuadePlayer nuade_player_seanconran = {
     .tick = seanconran_tick,
     .metadata = seanconran_metadata,
     .voice_info = seanconran_voice_info,
+    .grid_ticks = seanconran_grid_ticks,
 };
 
 ScrPlayer* scr_from_nuade(NuadeSong* song) {

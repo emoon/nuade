@@ -104,6 +104,7 @@ typedef struct RhstVoice {
     bool vib_rising;
     bool noise_trigger;
     uint8_t mixer_mask; // the bits of the chip's mixer register this voice owns
+    uint32_t note_starts;
 } RhstVoice;
 
 typedef struct RhstModule {
