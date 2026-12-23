@@ -4,7 +4,7 @@ The players UADE ships (its `players/` directory, not counting the `ENV/` config
 them. A UADE player counts as ported when a native nuade player plays its modules; each port is A/B tested
 against UADE. nuade player ids are the directories in `players/`.
 
-Summary: 137 ported (by 125 nuade players), 8 not ported, 31 skipped on purpose.
+Summary: 139 ported (by 127 nuade players), 8 not ported, 29 skipped on purpose.
 
 ## Ported
 
@@ -15,6 +15,8 @@ Summary: 137 ported (by 125 nuade players), 8 not ported, 31 skipped on purpose.
 - [x] Andrew_Parton → `andrewparton`
 - [x] AProSys → `aprosys`
 - [x] ArtAndMagic → `artandmagic`
+- [x] ArtOfNoise-4V → `artofnoise`
+- [x] ArtOfNoise-8V → `artofnoise`
 - [x] Ashley_Hogg → `ashleyhogg`
 - [x] AudioSculpture → `audiosculpture`
 - [x] BeathovenSynthesizer → `beathoven`
@@ -170,7 +172,6 @@ Non-Amiga formats, open:
 Native players exist elsewhere:
 
 - AbyssHighestExperience (AHX)
-- ArtOfNoise-4V, ArtOfNoise-8V
 - PreTracker
 - TFMX, TFMX-7V, TFMX-7V-TFHD, TFMX-Pro, TFMX-Pro-TFHD, TFMX-TFHD, TFMX_ST
 

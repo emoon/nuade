@@ -8,6 +8,7 @@ Fred Editor and Future Composer 1.3 module converters.
 
 - `players/actionamics`
 - `players/activisionpro`
+- `players/artofnoise`
 - `players/bendaglish`
 - `players/davidwhittaker`
 - `players/deltamusic1`
