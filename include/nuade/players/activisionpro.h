@@ -206,7 +206,9 @@ struct AvpModule {
 
     int8_t master_volume_fade_counter;
     int8_t master_volume_fade_speed;
+    uint16_t master_volume_init;
     uint16_t master_volume;
+    uint16_t periods[85];
 
     int8_t global_transpose;
 

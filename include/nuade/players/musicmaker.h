@@ -94,7 +94,7 @@ typedef struct Mm8Channel {
     uint16_t volume;
     uint16_t len_words;
     NuadePaulaChannel paula;
-    uint64_t restart; // colour clock at which the buffer that plays now started: it runs out one buffer length later
+    uint32_t last_wraps;
 } Mm8Channel;
 
 typedef struct MmEffects {
@@ -220,6 +220,7 @@ typedef struct Mm8 {
     int8_t* tables;           // 64 rows of 256 bytes: row v maps a sample to v / 64 of it
     uint16_t tempo;           // the song's current tempo
     bool tempo_pending;
+    bool started;
     uint16_t pending_tempo;
     uint64_t now; // colour clock of the current tick
 } Mm8;

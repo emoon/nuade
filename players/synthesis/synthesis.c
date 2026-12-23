@@ -891,8 +891,7 @@ static void do_egc(SynModule* m, SynInstrument* instr, SynVoiceInfo* v, SynChann
 
 static void do_synth_rotate1(SynVoiceInfo* v, uint8_t start_pos, uint8_t end_pos, uint8_t speed) {
     if (start_pos <= end_pos) {
-        int count = end_pos - start_pos;
-        for (int i = start_pos; i <= count; i++)
+        for (int i = start_pos; i <= end_pos; i++)
             v->synth_sample1[i] += (int8_t)speed;
     }
 }
@@ -902,13 +901,12 @@ static void do_synth_rotate2(SynVoiceInfo* v, uint8_t start_pos, uint8_t end_pos
         v->slow_motion_counter = slow_motion;
 
         if (start_pos <= end_pos) {
-            int count = end_pos - start_pos;
             int8_t first = v->synth_sample1[start_pos];
 
-            for (int i = start_pos; i < count; i++)
+            for (int i = start_pos; i < end_pos; i++)
                 v->synth_sample1[i] = v->synth_sample1[i + 1];
 
-            v->synth_sample1[count] = first;
+            v->synth_sample1[end_pos] = first;
         }
     } else
         v->slow_motion_counter--;
@@ -934,9 +932,10 @@ static void do_synth_negator(SynVoiceInfo* v, uint8_t start_pos, uint8_t end_pos
             int count = end_pos - start_pos;
 
             int offset = start_pos + v->synth_position;
-            v->synth_sample1[offset] = (int8_t)-v->synth_sample1[offset];
+            if (offset < SYN_WAVE_ALLOC)
+                v->synth_sample1[offset] = (int8_t)-v->synth_sample1[offset];
 
-            if (offset == count)
+            if (v->synth_position >= count)
                 v->synth_position = 0;
             else
                 v->synth_position++;

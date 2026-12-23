@@ -624,7 +624,7 @@ static void sc3x_set_tracks(ScModule* m) {
 }
 
 static uint8_t sc3x_handle_transpose(ScVoiceInfo3x* v, uint8_t note) {
-    int8_t transpose = v->transpose;
+    int8_t transpose = (int8_t)(v->transpose - 1);
 
     while (transpose != 0) {
         if (transpose > 0) {
@@ -1121,6 +1121,7 @@ static void sc40_handle_sample_commands_voice(ScModule* m, ScVoiceInfo40_50* v, 
                     switch (v->play_sample_command) {
                         case SC_PLAY_MUTE:
                             ch_mute(channel);
+                            ch_set_amiga_volume(channel, 0);
                             v->sample_command_position--;
                             v->sample_command_wait_counter = 1;
                             v->play_sample_command = SC_PLAY_PLAY;
@@ -1130,22 +1131,34 @@ static void sc40_handle_sample_commands_voice(ScModule* m, ScVoiceInfo40_50* v, 
                             ch_set_amiga_period(channel, v->period);
 
                             if (v->sample_data) {
-                                ch_play_sample(channel, v->sample_data, (uint32_t)voice_data_length(v), 0,
-                                               v->sample_length);
+                                uint32_t dlen = (uint32_t)voice_data_length(v);
+                                if (dlen >= 4)
+                                    memset(v->sample_data, 0, 4);
+                                else if (dlen > 0)
+                                    memset(v->sample_data, 0, dlen);
+                                ch_play_sample(channel, v->sample_data, dlen, 0, v->sample_length);
                                 channel->note = v->note;
                                 channel->instrument = v->instrument_number;
                             }
 
+                            v->sample_command_position--;
+                            v->sample_command_wait_counter = 1;
+                            v->play_sample_command = SC_PLAY_QUEUE;
+                            break;
+
+                        case SC_PLAY_QUEUE:
                             if (v->sample && v->sample->loop_end != 0) {
                                 v->hw_sample_data = v->sample_data;
                                 v->hw_data_length = (uint32_t)voice_data_length(v);
                                 v->hw_start_offset = v->sample->loop_start;
                                 v->hw_sample_length = (uint16_t)(v->sample->loop_end - v->sample->loop_start);
                             } else {
-                                v->hw_sample_length = 0;
+                                v->hw_sample_data = v->sample_data;
+                                v->hw_data_length = (uint32_t)voice_data_length(v);
+                                v->hw_start_offset = 0;
+                                v->hw_sample_length = 4;
                             }
 
-                            v->sample_command_wait_counter = 1;
                             v->play_sample_command = SC_PLAY_MUTE;
                             break;
                     }

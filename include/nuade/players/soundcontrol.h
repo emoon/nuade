@@ -39,7 +39,7 @@ typedef enum ScEnvelopeCommand {
     SC_ENV_DONE
 } ScEnvelopeCommand;
 
-typedef enum ScPlaySampleCommand { SC_PLAY_MUTE = 0, SC_PLAY_PLAY } ScPlaySampleCommand;
+typedef enum ScPlaySampleCommand { SC_PLAY_MUTE = 0, SC_PLAY_PLAY, SC_PLAY_QUEUE } ScPlaySampleCommand;
 
 typedef struct ScPosition {
     uint8_t track_number;

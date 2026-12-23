@@ -601,12 +601,11 @@ static void fc_effect(FcModule* m, uint32_t chan) {
     period += voi->pitch;
 
     // Check for bounds
+    uint16_t max_period = m->is_smod ? 1712 : 3424;
     if (period < 113)
         period = 113;
-    else {
-        if (period > 3424)
-            period = 3424;
-    }
+    else if (period > max_period)
+        period = max_period;
 
     if (voi->volume < 0)
         voi->volume = 0;
@@ -990,8 +989,9 @@ static bool load_module(FcModule* m, const uint8_t* data, size_t size) {
             }
         }
 
-        // Skip pad bytes
-        reader_b_u16(&reader);
+        // Skip pad bytes (FC14 has 2 pad bytes between samples; SMOD does not)
+        if (!m->is_smod)
+            reader_b_u16(&reader);
 
         if (reader_eof(&reader))
             return false;

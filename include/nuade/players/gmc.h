@@ -94,6 +94,7 @@ typedef struct GmcChannel {
     uint16_t volume;
     bool active;
     bool play_pending;
+    bool stop_pending;
 } GmcChannel;
 
 struct GmcModule {

@@ -975,7 +975,7 @@ static void ma_do_adsr(const MaInstrument* instr, MaVoiceInfo* voice) {
         int new_volume = voice->volume + instr->attack;
         int decay_sustain = (instr->decay_sustain & 0xf0) | 0x0f;
 
-        if (new_volume >= decay_sustain) {
+        if (new_volume > decay_sustain) {
             voice->flag |= VoiceFlag_Release;
             new_volume = instr->decay_sustain << 4;
         }

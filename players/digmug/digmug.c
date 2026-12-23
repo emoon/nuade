@@ -1067,10 +1067,13 @@ static bool load_module(DmModule* m, const uint8_t* data, size_t size) {
             continue;
         }
 
-        const uint32_t length = sample->end_offset - sample->start_offset;
-        const uint64_t read_pos = (uint64_t)sample_start_offset + sample->start_offset;
-        if (read_pos > size || length > size - read_pos)
+        // Paula ignores bit 0 of AUDxLC: align both sample start and loop start to even chip-RAM addresses.
+        const uint64_t raw_read_pos = (uint64_t)sample_start_offset + sample->start_offset;
+        const uint64_t read_pos = raw_read_pos & ~(uint64_t)1;
+        const uint64_t length64 = (uint64_t)(sample->end_offset - sample->start_offset) + (raw_read_pos - read_pos);
+        if (read_pos > size || length64 > size - read_pos || length64 > UINT32_MAX)
             return false;
+        const uint32_t length = (uint32_t)length64;
 
         sample->sample_data = (int8_t*)calloc(length, sizeof(int8_t));
         if (!sample->sample_data)
@@ -1078,7 +1081,8 @@ static bool load_module(DmModule* m, const uint8_t* data, size_t size) {
 
         memcpy(sample->sample_data, data + read_pos, length);
 
-        const int64_t loop_start = (int64_t)sample->loop_start - (int64_t)sample->start_offset;
+        const uint64_t raw_loop_pos = (uint64_t)sample_start_offset + sample->loop_start;
+        const int64_t loop_start = (int64_t)(raw_loop_pos & ~(uint64_t)1) - (int64_t)read_pos;
         sample->loop_start
             = (sample->loop_start != 0 && loop_start >= 0 && loop_start <= (int64_t)length) ? (int32_t)loop_start : -1;
 

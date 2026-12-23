@@ -786,8 +786,9 @@ static bool load_vibratos(RkModule* m, RkReader* r) {
             return false;
         }
 
-        // Keep at least one byte so a position read stays valid for an empty table
-        int8_t* table = (int8_t*)calloc(length ? (size_t)length * 2 : 1, 1);
+        // 68k wraps vibrato_position to length * 2 (inclusive), so allocate length * 2 + 1 bytes (0-padded at EOF)
+        size_t alloc_len = (size_t)length * 2 + 1;
+        int8_t* table = (int8_t*)calloc(alloc_len, 1);
         if (!table) {
             free(unique_offsets);
             return false;
@@ -795,14 +796,22 @@ static bool load_vibratos(RkModule* m, RkReader* r) {
 
         reader_seek(r, (size_t)table_offset);
 
-        if (reader_read_signed(r, table, length * 2) != (size_t)(length * 2)) {
+        size_t avail = r->size > table_offset ? r->size - (size_t)table_offset : 0;
+        size_t to_read = avail < alloc_len ? avail : alloc_len;
+        if (to_read < (size_t)length * 2) {
+            free(table);
+            free(unique_offsets);
+            return false;
+        }
+
+        if (reader_read_signed(r, table, to_read) != to_read) {
             free(table);
             free(unique_offsets);
             return false;
         }
 
         m->vibratos[i] = table;
-        m->vibrato_lengths[i] = length ? length * 2 : 1;
+        m->vibrato_lengths[i] = (int)alloc_len;
     }
 
     // Convert offsets to indices in instruments
@@ -1092,13 +1101,15 @@ static void do_effect_arpeggio(RkVoiceInfo* vi, RkChannel* ch) {
 static void do_effect_vibrato(RkVoiceInfo* vi, RkChannel* ch, RkInstrument* instr, RkModule* m) {
     if (instr->vibrato_speed != 0) {
         if (vi->vibrato_delay == 0) {
+            int vib_len = m->vibrato_lengths[instr->vibrato_number];
             int8_t* vibrato_table = m->vibratos[instr->vibrato_number];
-            uint16_t period = (uint16_t)(vibrato_table[vi->vibrato_position] * instr->vibrato_depth + vi->period);
+            int pos = vi->vibrato_position < vib_len ? vi->vibrato_position : vib_len - 1;
+            uint16_t period = (uint16_t)(vibrato_table[pos] * instr->vibrato_depth + vi->period);
             channel_set_amiga_period(ch, period);
 
             int new_position = (int)vi->vibrato_position - instr->vibrato_speed;
             if (new_position < 0)
-                new_position = m->vibrato_lengths[instr->vibrato_number] - 1;
+                new_position = vib_len - 1;
 
             vi->vibrato_position = (uint16_t)new_position;
         } else {
@@ -1190,7 +1201,6 @@ static void parse_track_instrument(RkVoiceInfo* vi, RkModule* m) {
 
     vi->volume = 0;
     vi->adsr_state = 0;
-    vi->vibrato_position = 0;
 
     vi->instrument = &m->instruments[instr_number];
     vi->instrument_number = instr_number;
@@ -1337,6 +1347,8 @@ static void process_voice(RkVoiceInfo* vi, RkModule* m) {
 
         if (vi->set_loop)
             channel_set_loop(ch, vi->sample_length);
+        else if (vi->sample_length >= 2)
+            channel_set_loop(ch, 2);
 
         vi->set_hardware = false;
     }

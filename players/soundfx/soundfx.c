@@ -110,7 +110,6 @@ static void ch_play_sample(SfxChannel* ch, int8_t* sample_data, uint32_t length)
 static void ch_set_loop(SfxChannel* ch, uint32_t start_offset, uint32_t length) {
     ch->ch_loop_start = start_offset;
     ch->ch_loop_length = length;
-    ch->ch_sample_length = start_offset + length;
 }
 
 static void ch_set_amiga_volume(SfxChannel* ch, uint16_t vol) {
@@ -428,12 +427,20 @@ static void sync_voice(SfxModule* m, uint32_t index) {
     SfxChannel* c = &m->channels[index];
 
     if (c->voice_action == SfxVoiceAction_Play && c->ch_sample_data != nullptr && c->ch_sample_length != 0) {
-        const NuadeSample sample = { .data = c->ch_sample_data,
-                                     .format = NuadeSampleFormat_S8,
-                                     .length = c->ch_sample_length,
-                                     .loop_start = c->ch_loop_start,
-                                     .loop_length = c->ch_loop_length };
-        nuade_voice_play(m->voices, index, &sample, 0);
+        const NuadeSample head = { .data = c->ch_sample_data,
+                                   .format = NuadeSampleFormat_S8,
+                                   .length = c->ch_sample_length,
+                                   .loop_start = 0,
+                                   .loop_length = 0 };
+        nuade_voice_play(m->voices, index, &head, 0);
+        if (c->ch_loop_length > 0) {
+            const NuadeSample loop = { .data = c->ch_sample_data + c->ch_loop_start,
+                                       .format = NuadeSampleFormat_S8,
+                                       .length = c->ch_loop_length,
+                                       .loop_start = 0,
+                                       .loop_length = c->ch_loop_length };
+            nuade_voice_queue(m->voices, index, &loop);
+        }
     } else if (c->voice_action != SfxVoiceAction_None) {
         nuade_voice_stop(m->voices, index);
     }
@@ -546,16 +553,6 @@ static bool sfx_load(SfxModule* m, const uint8_t* data, size_t size) {
         // Sample loop fix
         if ((loop_start + loop_length) > sample_sizes[i])
             loop_length = loop_start < sample_sizes[i] ? sample_sizes[i] - loop_start : 0;
-
-        if ((length != 0) && (loop_start == length))
-            length += loop_length;
-
-        // Adjust the sample length
-        if (length > 2) {
-            uint32_t min_len = loop_start + loop_length;
-            if (length < min_len)
-                length = min_len;
-        }
 
         // September by Allister Brimble uses a sample with 0 length, but contains some data
         if ((length == 0) && (sample_sizes[i] != 0))

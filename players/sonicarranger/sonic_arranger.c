@@ -1432,7 +1432,7 @@ static void increment_synth_effect_position(SaVoiceInfo* voice, SaInstrument* in
 
     voice->synth_effect_position++;
 
-    if (voice->synth_effect_position >= stop_pos)
+    if (voice->synth_effect_position > stop_pos)
         voice->synth_effect_position = start_pos;
 }
 

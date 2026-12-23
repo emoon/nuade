@@ -93,8 +93,9 @@ static Image memory_image(const Sd1Player* p) {
     return (Image) { .bytes = p->memory, .size = p->module.size };
 }
 
-// An address as Paula reads it: inside the module its bytes, past it the zeros that follow.
+// An address as Paula reads it: word-aligned inside the module, past it the zeros that follow.
 static const int8_t* chip_pointer(const Sd1Player* p, uint32_t offset) {
+    offset &= ~1u;
     return (const int8_t*)p->memory + (offset < p->module.size ? offset : p->module.size);
 }
 

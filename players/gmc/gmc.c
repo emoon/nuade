@@ -163,6 +163,8 @@ static void set_instrument(GmcChannel* channel, GmcChannelInfo* chan_info, const
 
         if (sample->data != nullptr) {
             ch_play_sample(channel, sample->data, sample->length);
+            // 68k GMC stops DMA on the trigger tick and enables DMA at offset 0 on the next tick
+            channel->stop_pending = true;
 
             if (sample->loop_length > 0)
                 ch_set_loop(channel, sample->loop_start, sample->loop_length);
@@ -171,6 +173,7 @@ static void set_instrument(GmcChannel* channel, GmcChannelInfo* chan_info, const
             ch_set_amiga_period(channel, chan_info->period);
         } else {
             ch_mute(channel);
+            channel->stop_pending = false;
         }
     }
 }
@@ -462,9 +465,14 @@ bool gmc_probe(const uint8_t* data, size_t size) {
 static void sync_voice(GmcModule* m, uint32_t index) {
     GmcChannel* c = &m->channels[index];
 
-    if (!c->active || c->sample_data == nullptr) {
+    if (c->stop_pending) {
         if (nuade_voice_is_playing(m->voices, index))
             nuade_voice_stop(m->voices, index);
+        c->stop_pending = false;
+    } else if (!c->active || c->sample_data == nullptr) {
+        if (nuade_voice_is_playing(m->voices, index))
+            nuade_voice_stop(m->voices, index);
+        c->play_pending = false;
     } else if (c->play_pending) {
         const NuadeSample sample = { .data = c->sample_data,
                                      .format = NuadeSampleFormat_S8,
@@ -472,8 +480,8 @@ static void sync_voice(GmcModule* m, uint32_t index) {
                                      .loop_start = c->loop_start,
                                      .loop_length = c->loop_length };
         nuade_voice_play(m->voices, index, &sample, 0);
+        c->play_pending = false;
     }
-    c->play_pending = false;
 
     const bool silent = c->period == 0;
     nuade_voice_set_pitch(m->voices, index, silent ? 0.0 : nuade_paula_period_hz(c->period));
@@ -484,7 +492,8 @@ static void sync_voice(GmcModule* m, uint32_t index) {
 bool gmc_tick(GmcModule* module) {
     // A one-shot that ran off its end is already silent; Paula keeps its DMA on.
     for (uint32_t i = 0; i < 4; i++)
-        module->channels[i].active = module->channels[i].active && nuade_voice_is_playing(module->voices, i);
+        module->channels[i].active = (module->channels[i].active && nuade_voice_is_playing(module->voices, i))
+                                     || module->channels[i].play_pending;
 
     const uint32_t loops = module->loop_count;
     play_tick(module);

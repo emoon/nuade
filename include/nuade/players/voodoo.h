@@ -13,8 +13,11 @@
 extern "C" {
 #endif
 
-// The player's tick rate: one vs_tick per VBlank.
+// The player's tick rate: one VBlank at 50 Hz, scheduled on the PAL Paula colour clock so frequency-mapped audio
+// interrupts can be serviced at their exact wrap boundaries.
 #define VS_TICK_HZ 50
+#define VS_TIMEBASE_HZ 3546900
+#define VS_VBLANK_TICKS (VS_TIMEBASE_HZ / VS_TICK_HZ)
 
 #define VS_PAULA_MAX_BYTES (0x40 * 2)
 // Stack for gosub/loop
@@ -177,6 +180,7 @@ struct VsModule {
 
     uint16_t all_voices_taken;
     uint32_t loop_count;
+    uint32_t vblank_rem;
     int8_t empty_sample[256];
 
     NuadeVoices* output;
@@ -194,6 +198,9 @@ bool vs_start(VsModule* module, int subsong, NuadeVoices* voices);
 
 // Run one tick and hand the result to the voices. True when the song looped during it.
 bool vs_tick(VsModule* module);
+
+// Run the next VBlank tick or audio-interrupt wrap step and return how many VS_TIMEBASE_HZ ticks until the next event.
+uint32_t vs_step(VsModule* module, bool* looped);
 
 VsVoiceState vs_voice_state(const VsModule* module, int channel);
 

@@ -23,7 +23,8 @@ typedef enum FredSynchronizeFlag {
 typedef enum FredVibFlags {
     FRED_VIB_NONE = 0,
     FRED_VIB_VIB_DIRECTION = 0x01,
-    FRED_VIB_PERIOD_DIRECTION = 0x02
+    FRED_VIB_PERIOD_DIRECTION = 0x02,
+    FRED_VIB_ENABLED = 0x04
 } FredVibFlags;
 
 // Tables
@@ -480,7 +481,7 @@ static uint8_t do_new_line(FredModule* m, int chan_idx) {
             chanInfo->vib_delay = inst->vib_delay;
             chanInfo->vib_speed = inst->vib_speed;
             chanInfo->vib_ampl = inst->vib_ampl;
-            chanInfo->vib_flags = FRED_VIB_VIB_DIRECTION | FRED_VIB_PERIOD_DIRECTION;
+            chanInfo->vib_flags = FRED_VIB_ENABLED | FRED_VIB_VIB_DIRECTION | FRED_VIB_PERIOD_DIRECTION;
             chanInfo->vib_value = 0;
 
             // Create synth sample if the instrument used is a synth instrument
@@ -684,7 +685,8 @@ static void play_tick(FredModule* m) {
             }
         } else {
             // Check to see if we need to mute the channel
-            if ((chanInfo->track_duration == 1) && (chanInfo->track_table[chanInfo->track_position] < TRACK_MAX_CODE))
+            if ((chanInfo->track_duration == 1)
+                && ((int8_t)(uint8_t)(chanInfo->track_table[chanInfo->track_position] - TRACK_MAX_CODE) < 0))
                 mix_mute(mc);
         }
 

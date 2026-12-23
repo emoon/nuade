@@ -30,7 +30,7 @@ bool ml_module_is_song_end(const MlPlayer* player) {
 }
 
 void ml_module_set_song_speed(MlPlayer* player, i32 bpm) {
-    // NTSC CIA timing matches UADE's Musicline reference behavior.
+    // NTSC CIA timing (715909 Hz / 14318 = 50.0006 Hz, matching Musicline's Mline116.asm timer table).
     const f64 output_rate = (f64)player->output_rate;
     if (bpm > 0) {
         const i32 timer_value_1 = 1789773;

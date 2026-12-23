@@ -888,6 +888,7 @@ static void initialize_sound(VsModule* m, int subsong) {
 
     m->all_voices_taken = 0;
     m->loop_count = 0;
+    m->vblank_rem = 0;
 }
 
 // Player: helpers
@@ -1631,35 +1632,44 @@ static float channel_pan(int channel) {
     return (channel == 0 || channel == 3) ? -1.0f : 1.0f;
 }
 
-// Hand the registers the tick wrote to the voice.
+// Service any hardware audio-DMA wraps that happened since the last step.
+static void service_wraps(VsModule* m, int channel) {
+    VsVoiceInfo* v = &m->voices[channel];
+    VsPaulaChannel* c = &m->channels[channel];
+    const uint32_t index = (uint32_t)channel;
+
+    if (c->period == 0 || !c->latched)
+        return;
+
+    NuadeVoiceState st;
+    nuade_voice_get_state(m->output, index, &st);
+    const uint32_t wraps = st.wraps - c->last_wraps;
+    c->last_wraps = st.wraps;
+
+    if (wraps > 0 && ((v->synthesis_mode & VS_SYNTH_FREQUENCY_MAPPED) || c->dirty)) {
+        for (uint32_t i = 0; i < wraps; i++)
+            audio_interrupt(m, channel);
+        nuade_voice_queue(m->output, index, &c->loop);
+        c->dirty = false;
+    }
+}
+
+// Hand the registers the VBlank tick wrote to the voice.
 static void sync_voice(VsModule* m, int channel) {
     VsVoiceInfo* v = &m->voices[channel];
     VsPaulaChannel* c = &m->channels[channel];
     const uint32_t index = (uint32_t)channel;
 
-    // Latch on initial start, mode/buffer changes, and per-wrap interrupts in frequency-mapped mode.
     if (c->period != 0) {
-        NuadeVoiceState st;
-        nuade_voice_get_state(m->output, index, &st);
-        const uint32_t wraps = st.wraps - c->last_wraps;
-        c->last_wraps = st.wraps;
-
         if (!c->latched) {
+            NuadeVoiceState st;
+            nuade_voice_get_state(m->output, index, &st);
+            c->last_wraps = st.wraps;
             audio_interrupt(m, channel);
             nuade_voice_queue(m->output, index, &c->loop);
             c->latched = true;
             c->dirty = false;
-        } else if (v->synthesis_mode & VS_SYNTH_FREQUENCY_MAPPED) {
-            uint32_t interrupts = wraps;
-            if (interrupts == 0 && (c->dirty || v->new_note))
-                interrupts = 1;
-            if (interrupts > 0) {
-                for (uint32_t i = 0; i < interrupts; i++)
-                    audio_interrupt(m, channel);
-                nuade_voice_queue(m->output, index, &c->loop);
-                c->dirty = false;
-            }
-        } else if (c->dirty) {
+        } else if (!(v->synthesis_mode & VS_SYNTH_FREQUENCY_MAPPED) && c->dirty) {
             audio_interrupt(m, channel);
             nuade_voice_queue(m->output, index, &c->loop);
             c->dirty = false;
@@ -1675,12 +1685,70 @@ static void sync_voice(VsModule* m, int channel) {
     nuade_voice_set_pan(m->output, index, channel_pan(channel));
 }
 
+static uint32_t next_wrap_clocks(VsModule* m, int channel) {
+    VsVoiceInfo* v = &m->voices[channel];
+    VsPaulaChannel* c = &m->channels[channel];
+    if (c->period == 0 || !c->latched || !(v->synthesis_mode & VS_SYNTH_FREQUENCY_MAPPED))
+        return UINT32_MAX;
+
+    NuadeVoiceState st;
+    nuade_voice_get_state(m->output, (uint32_t)channel, &st);
+    if (!st.playing || st.sample == nullptr || st.sample->length == 0)
+        return UINT32_MAX;
+
+    double eff_period = (double)c->period;
+    if (eff_period < NUADE_PAULA_WORD_FETCH_CLOCKS / 2.0)
+        eff_period = NUADE_PAULA_WORD_FETCH_CLOCKS / 2.0;
+
+    double rem_frames = (double)st.sample->length - st.position;
+    if (rem_frames < 0.0)
+        rem_frames = 0.0;
+
+    // Wake up slightly past the wrap (~250 Paula clocks = ~0.07 ms) so the mixer has settled st.wraps,
+    // well before the next 128-byte wrap (>= 14528 clocks).
+    double clocks = rem_frames * eff_period + 250.0;
+    if (clocks >= (double)UINT32_MAX)
+        return UINT32_MAX;
+    uint32_t res = (uint32_t)clocks;
+    return res < 1 ? 1 : res;
+}
+
 bool vs_tick(VsModule* module) {
     const uint32_t loops = module->loop_count;
+    for (int i = 0; i < VS_CHANNELS; i++)
+        service_wraps(module, i);
     play_tick(module);
     for (int i = 0; i < VS_CHANNELS; i++)
         sync_voice(module, i);
     return module->loop_count != loops;
+}
+
+uint32_t vs_step(VsModule* module, bool* looped) {
+    const uint32_t loops = module->loop_count;
+
+    for (int i = 0; i < VS_CHANNELS; i++)
+        service_wraps(module, i);
+
+    if (module->vblank_rem == 0) {
+        play_tick(module);
+        for (int i = 0; i < VS_CHANNELS; i++)
+            sync_voice(module, i);
+        module->vblank_rem = VS_VBLANK_TICKS;
+    }
+
+    uint32_t step = module->vblank_rem;
+    for (int i = 0; i < VS_CHANNELS; i++) {
+        uint32_t w = next_wrap_clocks(module, i);
+        if (w < step)
+            step = w;
+    }
+    if (step == 0)
+        step = 1;
+    module->vblank_rem -= step;
+
+    if (looped)
+        *looped = (module->loop_count != loops);
+    return step;
 }
 
 // Public API

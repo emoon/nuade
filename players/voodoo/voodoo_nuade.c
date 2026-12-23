@@ -27,7 +27,7 @@ static NuadePlayerOpenResult voodoo_open(const NuadeSongSource* source) {
     result.info = (NuadeSongInfo) { .voice_count = VOODOO_NUADE_VOICES,
                                     .subsong_count = (uint32_t)vs_subsong_count(module),
                                     .default_subsong = 0,
-                                    .timebase_hz = VS_TICK_HZ,
+                                    .timebase_hz = VS_TIMEBASE_HZ,
                                     .player_mutes = true };
     return result;
 }
@@ -43,8 +43,9 @@ static bool voodoo_start(void* user_data, uint32_t subsong, uint32_t sample_rate
 
 static NuadeTickResult voodoo_tick(void* user_data, NuadeVoices* voices) {
     (void)voices;
-    return (NuadeTickResult) { .length = 1,
-                               .flags = vs_tick((VsModule*)user_data) ? NuadeTick_Looped : NuadeTick_None };
+    bool looped = false;
+    uint32_t length = vs_step((VsModule*)user_data, &looped);
+    return (NuadeTickResult) { .length = length, .flags = looped ? NuadeTick_Looped : NuadeTick_None };
 }
 
 // Track waits come in even tick counts, so a note starts on a row boundary.
@@ -53,7 +54,7 @@ static NuadeTickResult voodoo_tick(void* user_data, NuadeVoices* voices) {
 static uint32_t voodoo_grid_ticks(void* user_data, uint32_t subsong) {
     (void)user_data;
     (void)subsong;
-    return VOODOO_TICKS_PER_ROW;
+    return VOODOO_TICKS_PER_ROW * VS_VBLANK_TICKS;
 }
 
 static uint32_t voodoo_voice_info(void* user_data, NuadeVoiceInfo* out, uint32_t cap) {

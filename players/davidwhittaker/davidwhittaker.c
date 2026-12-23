@@ -1654,9 +1654,11 @@ static void read_track_commands(DwModule* m, DwChannelInfo* ch, DwPaulaChannel* 
                 if (m->enable_sample_transpose)
                     track_byte = (uint8_t)(track_byte + ch->current_sample_info->transpose);
 
-                if (m->enable_channel_transpose)
+                if (m->enable_channel_transpose) {
+                    if (m->enable_global_transpose)
+                        track_byte = (uint8_t)(track_byte + m->playing_info.transpose);
                     track_byte = (uint8_t)(track_byte + ch->transpose);
-                else {
+                } else {
                     // Old players store the note after it has been transposed in the note field
                     ch->note = track_byte;
                 }

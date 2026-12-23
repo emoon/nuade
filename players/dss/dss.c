@@ -178,7 +178,6 @@ static void dss_ch_play(DssChannel* c, int8_t* data, uint32_t data_size, uint32_
 static void dss_ch_set_loop(DssChannel* c, uint32_t start, uint32_t len) {
     c->loop_start = start;
     c->loop_length = len;
-    c->sample_length = start + len;
 }
 
 static void dss_ch_set_period(DssChannel* c, uint16_t p) {
@@ -284,8 +283,7 @@ static void dss_setup_portamento(uint16_t period, DssVoiceInfo* v) {
 
 static void dss_play_sample(DssVoiceInfo* v, DssChannel* c) {
     if (v->sample_data && v->sample_length > 0) {
-        dss_ch_play(c, v->sample_data, v->sample_data_size, v->sample_start_offset,
-                    (uint32_t)((v->sample_length + v->loop_length) * 2));
+        dss_ch_play(c, v->sample_data, v->sample_data_size, v->sample_start_offset, (uint32_t)(v->sample_length * 2));
         if (v->loop_length != 0)
             dss_ch_set_loop(c, v->loop_start, v->loop_length * 2U);
     }
@@ -640,7 +638,7 @@ static void dss_setup_instrument(DssModule* m, DssTrackLine* tl, DssVoiceInfo* v
 
         if (v->sample_data && v->sample_length > 0) {
             dss_ch_play(c, v->sample_data, v->sample_data_size, v->sample_start_offset,
-                        (uint32_t)((v->sample_length + v->loop_length) * 2));
+                        (uint32_t)(v->sample_length * 2));
 
             period = dss_adjust_fine_tune(period, v);
             v->pitch_period = period;
@@ -887,6 +885,8 @@ static bool dss_load(DssModule* m, const uint8_t* data, size_t size) {
             return false;
         s->data_size = (uint32_t)total;
         memcpy(s->data, r.data + r.pos, (size_t)total);
+        // 68k DigitalSoundStudio init clears the first 4 bytes of every sample
+        memset(s->data, 0, total < 4 ? (size_t)total : 4);
         r.pos += (size_t)total;
     }
 
@@ -939,23 +939,32 @@ static void dss_sync_voice(DssModule* m, uint32_t index) {
                 .length = c->sample_length < c->sample_data_size ? c->sample_length : c->sample_data_size,
                 .loop_start = c->loop_start,
                 .loop_length = c->loop_length };
+        bool queue_loop = false;
         if (c->play_pending) {
-            nuade_voice_play(m->nuade_voices, index, &sample, c->sample_offset);
-        } else {
+            const NuadeSample head = { .data = sample.data,
+                                       .format = NuadeSampleFormat_S8,
+                                       .length = sample.length,
+                                       .loop_start = 0,
+                                       .loop_length = 0 };
+            nuade_voice_play(m->nuade_voices, index, &head, c->sample_offset);
+            queue_loop = true;
+        } else if (nuade_voice_is_playing(m->nuade_voices, index)
+                   && (c->handed.length != sample.length || c->handed.loop_start != sample.loop_start
+                       || c->handed.loop_length != sample.loop_length)) {
             // A row can change the loop of the sample that is already playing. Paula latches the new pointers and
             // length when the current pass ends, then repeats from there: a queued sample of just the loop.
-            if (nuade_voice_is_playing(m->nuade_voices, index)
-                && (c->handed.length != sample.length || c->handed.loop_start != sample.loop_start
-                    || c->handed.loop_length != sample.loop_length)
-                && sample.loop_length != 0 && sample.loop_start <= sample.length
-                && sample.loop_length <= sample.length - sample.loop_start) {
-                const NuadeSample repeat = { .data = (const int8_t*)sample.data + sample.loop_start,
-                                             .format = NuadeSampleFormat_S8,
-                                             .length = sample.loop_length,
-                                             .loop_start = 0,
-                                             .loop_length = sample.loop_length };
-                nuade_voice_queue(m->nuade_voices, index, &repeat);
-            }
+            queue_loop = true;
+        }
+        if (queue_loop && sample.loop_length != 0 && sample.loop_start < c->sample_data_size) {
+            uint32_t rlen = sample.loop_length;
+            if (rlen > c->sample_data_size - sample.loop_start)
+                rlen = c->sample_data_size - sample.loop_start;
+            const NuadeSample repeat = { .data = (const int8_t*)sample.data + sample.loop_start,
+                                         .format = NuadeSampleFormat_S8,
+                                         .length = rlen,
+                                         .loop_start = 0,
+                                         .loop_length = rlen };
+            nuade_voice_queue(m->nuade_voices, index, &repeat);
         }
         c->handed = sample;
     }

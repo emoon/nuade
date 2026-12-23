@@ -1260,7 +1260,7 @@ static void sync_voice(Sd2Module* mod, uint32_t channel) {
 
     const bool silent = vr->period == 0;
     nuade_voice_set_pitch(mod->nuade_voices, channel, silent ? 0.0 : nuade_paula_period_hz(vr->period));
-    nuade_voice_set_volume(mod->nuade_voices, channel, silent ? 0.0f : (float)vr->volume / 256.0f);
+    nuade_voice_set_volume(mod->nuade_voices, channel, silent ? 0.0f : (float)(vr->volume >> 2) / 64.0f);
     nuade_voice_set_pan(mod->nuade_voices, channel, (channel == 0 || channel == 3) ? -1.0f : 1.0f);
 }
 
